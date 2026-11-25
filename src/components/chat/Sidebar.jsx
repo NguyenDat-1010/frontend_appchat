@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -12,6 +13,7 @@ import {
 import AddCommentIcon from '@mui/icons-material/AddComment';
 import GroupAddIcon from '@mui/icons-material/GroupAdd';
 import LogoutIcon from '@mui/icons-material/Logout';
+import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ConversationList from './ConversationList';
 import CreateConversationModal from './CreateConversationModal';
@@ -21,6 +23,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 
 const Sidebar = () => {
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { socket } = useSocket();
   const [openDirectModal, setOpenDirectModal] = useState(false);
@@ -62,7 +65,20 @@ const Sidebar = () => {
           backgroundColor: '#fafafa',
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, overflow: 'hidden' }}>
+        <Box
+          onClick={() => navigate('/profile')}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.5,
+            overflow: 'hidden',
+            cursor: 'pointer',
+            p: 0.5,
+            borderRadius: 1.5,
+            transition: 'background-color 0.2s',
+            '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.04)' },
+          }}
+        >
           <OnlineBadge isOnline={Boolean(socket?.connected)}>
             <Avatar src={user?.avatar} alt={user?.username} sx={{ width: 40, height: 40 }}>
               {user?.username?.charAt(0).toUpperCase()}
@@ -102,6 +118,17 @@ const Sidebar = () => {
             anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
             transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           >
+            <MenuItem
+              onClick={() => {
+                handleCloseMenu();
+                navigate('/profile');
+              }}
+            >
+              <ListItemIcon>
+                <AccountCircleIcon fontSize="small" color="primary" />
+              </ListItemIcon>
+              <Typography>Hồ sơ cá nhân</Typography>
+            </MenuItem>
             <MenuItem onClick={handleLogout}>
               <ListItemIcon>
                 <LogoutIcon fontSize="small" color="error" />

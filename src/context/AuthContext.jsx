@@ -122,6 +122,17 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Cập nhật thông tin user trong State và LocalStorage sau khi thay đổi avatar/profile
+   */
+  const updateUser = (updatedData) => {
+    setUser((prev) => {
+      const merged = { ...prev, ...updatedData };
+      localStorage.setItem('user', JSON.stringify(merged));
+      return merged;
+    });
+  };
+
   const value = {
     user,
     accessToken,
@@ -130,6 +141,7 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
+    updateUser,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
