@@ -1,0 +1,133 @@
+import React, { useState } from 'react';
+import {
+  Box,
+  Typography,
+  Avatar,
+  IconButton,
+  Tooltip,
+  Menu,
+  MenuItem,
+  ListItemIcon,
+} from '@mui/material';
+import AddCommentIcon from '@mui/icons-material/AddComment';
+import GroupAddIcon from '@mui/icons-material/GroupAdd';
+import LogoutIcon from '@mui/icons-material/Logout';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import ConversationList from './ConversationList';
+import CreateConversationModal from './CreateConversationModal';
+import CreateGroupModal from './CreateGroupModal';
+import OnlineBadge from '../common/OnlineBadge';
+import { useAuth } from '../../context/AuthContext';
+import { useSocket } from '../../context/SocketContext';
+
+const Sidebar = () => {
+  const { user, logout } = useAuth();
+  const { socket } = useSocket();
+  const [openDirectModal, setOpenDirectModal] = useState(false);
+  const [openGroupModal, setOpenGroupModal] = useState(false);
+  const [anchorEl, setAnchorEl] = useState(null);
+
+  const handleOpenMenu = (event) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleCloseMenu = () => {
+    setAnchorEl(null);
+  };
+
+  const handleLogout = () => {
+    handleCloseMenu();
+    logout();
+  };
+
+  return (
+    <Box
+      sx={{
+        width: 340,
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        borderRight: '1px solid #e0e0e0',
+        backgroundColor: '#ffffff',
+      }}
+    >
+      {/* Header Sidebar: Profile User và các nút hành động */}
+      <Box
+        sx={{
+          p: 1.5,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottom: '1px solid #e0e0e0',
+          backgroundColor: '#fafafa',
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, overflow: 'hidden' }}>
+          <OnlineBadge isOnline={Boolean(socket?.connected)}>
+            <Avatar src={user?.avatar} alt={user?.username} sx={{ width: 40, height: 40 }}>
+              {user?.username?.charAt(0).toUpperCase()}
+            </Avatar>
+          </OnlineBadge>
+          <Box sx={{ overflow: 'hidden' }}>
+            <Typography variant="subtitle2" noWrap fontWeight="bold">
+              {user?.username || 'Người dùng'}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" noWrap display="block">
+              {user?.email}
+            </Typography>
+          </Box>
+        </Box>
+
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Tooltip title="Nhắn tin 1-1 mới">
+            <IconButton size="small" onClick={() => setOpenDirectModal(true)} color="primary">
+              <AddCommentIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+
+          <Tooltip title="Tạo nhóm chat mới">
+            <IconButton size="small" onClick={() => setOpenGroupModal(true)} color="primary">
+              <GroupAddIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+
+          <IconButton size="small" onClick={handleOpenMenu}>
+            <MoreVertIcon fontSize="small" />
+          </IconButton>
+
+          <Menu
+            anchorEl={anchorEl}
+            open={Boolean(anchorEl)}
+            onClose={handleCloseMenu}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          >
+            <MenuItem onClick={handleLogout}>
+              <ListItemIcon>
+                <LogoutIcon fontSize="small" color="error" />
+              </ListItemIcon>
+              <Typography color="error">Đăng xuất</Typography>
+            </MenuItem>
+          </Menu>
+        </Box>
+      </Box>
+
+      {/* Danh sách hội thoại */}
+      <Box sx={{ flex: 1, overflow: 'hidden' }}>
+        <ConversationList />
+      </Box>
+
+      {/* Modals tạo mới */}
+      <CreateConversationModal
+        open={openDirectModal}
+        onClose={() => setOpenDirectModal(false)}
+      />
+      <CreateGroupModal
+        open={openGroupModal}
+        onClose={() => setOpenGroupModal(false)}
+      />
+    </Box>
+  );
+};
+
+export default Sidebar;

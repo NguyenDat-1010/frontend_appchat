@@ -1,0 +1,130 @@
+import React, { useState } from 'react';
+import {
+  Box,
+  Card,
+  CardContent,
+  Typography,
+  TextField,
+  Button,
+  Alert,
+  CircularProgress,
+  Link as MuiLink,
+} from '@mui/material';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+
+const LoginPage = () => {
+  const navigate = useNavigate();
+  const { login, user } = useAuth();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  // Nếu đã đăng nhập, tự chuyển về trang chat
+  React.useEffect(() => {
+    if (user) {
+      navigate('/', { replace: true });
+    }
+  }, [user, navigate]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (!email.trim() || !password) {
+      setError('Vui lòng nhập đầy đủ Email và Mật khẩu');
+      return;
+    }
+
+    setSubmitting(true);
+    const result = await login(email.trim(), password);
+    setSubmitting(false);
+
+    if (result.success) {
+      navigate('/', { replace: true });
+    } else {
+      setError(result.message);
+    }
+  };
+
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        minHeight: '100vh',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#f0f2f5',
+        p: 2,
+      }}
+    >
+      <Card sx={{ maxWidth: 420, width: '100%', boxShadow: 4, borderRadius: 2 }}>
+        <CardContent sx={{ p: 4 }}>
+          <Typography variant="h5" component="h1" fontWeight="bold" align="center" gutterBottom>
+            Đăng Nhập
+          </Typography>
+          <Typography variant="body2" color="text.secondary" align="center" sx={{ mb: 3 }}>
+            Chào mừng bạn đến với ứng dụng Chat Realtime
+          </Typography>
+
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
+
+          <Box component="form" onSubmit={handleSubmit} noValidate>
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              id="email"
+              label="Địa chỉ Email"
+              name="email"
+              autoComplete="email"
+              autoFocus
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              name="password"
+              label="Mật khẩu"
+              type="password"
+              id="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+
+            <Button
+              type="submit"
+              fullWidth
+              variant="contained"
+              size="large"
+              disabled={submitting}
+              sx={{ mt: 3, mb: 2, py: 1.2 }}
+            >
+              {submitting ? <CircularProgress size={24} color="inherit" /> : 'Đăng Nhập'}
+            </Button>
+
+            <Box sx={{ textAlign: 'center', mt: 2 }}>
+              <Typography variant="body2">
+                Chưa có tài khoản?{' '}
+                <MuiLink component={Link} to="/register" underline="hover" fontWeight="bold">
+                  Đăng ký ngay
+                </MuiLink>
+              </Typography>
+            </Box>
+          </Box>
+        </CardContent>
+      </Card>
+    </Box>
+  );
+};
+
+export default LoginPage;
