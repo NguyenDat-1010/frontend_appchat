@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import axiosClient from '../api/axiosClient';
+import axiosClient, { setMemoryAccessToken, setOnTokenRefreshed } from '../api/axiosClient';
 
 const AuthContext = createContext(null);
 
@@ -13,21 +13,36 @@ export const AuthProvider = ({ children }) => {
     }
   });
 
-  const [accessToken, setAccessToken] = useState(() => localStorage.getItem('accessToken') || null);
-  const [refreshToken, setRefreshToken] = useState(() => localStorage.getItem('refreshToken') || null);
+  const [accessToken, setAccessToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    setOnTokenRefreshed((newToken) => {
+      setAccessToken(newToken);
+    });
+    return () => setOnTokenRefreshed(null);
+  }, []);
+
   /**
-   * Khởi tạo Auth: Kiểm tra token hợp lệ khi khởi động app hoặc tải lại trang
+   * Khởi tạo Auth: Khôi phục accessToken từ HttpOnly refreshToken cookie khi tải lại trang
    */
   const initAuth = useCallback(async () => {
-    const token = localStorage.getItem('accessToken');
-    if (!token) {
+    const savedUser = localStorage.getItem('user');
+    if (!savedUser) {
       setLoading(false);
       return;
     }
 
     try {
+      const refreshRes = await axiosClient.post('/api/auth/refresh');
+      const newAccessToken = refreshRes.data?.accessToken;
+      if (!newAccessToken) {
+        throw new Error('Khong nhan duoc accessToken');
+      }
+
+      setMemoryAccessToken(newAccessToken);
+      setAccessToken(newAccessToken);
+
       // Backend có route GET /api/auth/test_auth trả về { message, user: { userId } }
       const res = await axiosClient.get('/api/auth/test_auth');
       const userId = res.data?.user?.userId;
@@ -43,8 +58,10 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (error) {
       console.error('Lỗi xác thực người dùng khi khởi động:', error);
-      // Nếu token không hợp lệ và refresh token thất bại, xoá dữ liệu
-      logout();
+      setMemoryAccessToken(null);
+      setAccessToken(null);
+      setUser(null);
+      localStorage.removeItem('user');
     } finally {
       setLoading(false);
     }
@@ -54,32 +71,45 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, [initAuth]);
 
+  const completeAuthSession = async (newAccess) => {
+    setMemoryAccessToken(newAccess);
+    setAccessToken(newAccess);
+
+    // Lấy thông tin user sau khi có token
+    const authCheck = await axiosClient.get('/api/auth/test_auth');
+    const userId = authCheck.data?.user?.userId;
+    if (userId) {
+      const userRes = await axiosClient.get(`/api/user/${userId}`);
+      const userData = userRes.data?.data;
+      setUser(userData);
+      localStorage.setItem('user', JSON.stringify(userData));
+    }
+  };
+
   /**
    * Đăng nhập
    */
   const login = async (email, password) => {
     try {
       const response = await axiosClient.post('/api/auth/login', { email, password });
-      const { accessToken: newAccess, refreshToken: newRefresh } = response.data;
-
-      localStorage.setItem('accessToken', newAccess);
-      localStorage.setItem('refreshToken', newRefresh);
-      setAccessToken(newAccess);
-      setRefreshToken(newRefresh);
-
-      // Lấy thông tin user sau khi có token
-      const authCheck = await axiosClient.get('/api/auth/test_auth');
-      const userId = authCheck.data?.user?.userId;
-      if (userId) {
-        const userRes = await axiosClient.get(`/api/user/${userId}`);
-        const userData = userRes.data?.data;
-        setUser(userData);
-        localStorage.setItem('user', JSON.stringify(userData));
-      }
-
+      await completeAuthSession(response.data.accessToken);
       return { success: true };
     } catch (error) {
       const message = error.response?.data?.message || 'Đăng nhập thất bại. Vui lòng thử lại!';
+      return { success: false, message };
+    }
+  };
+
+  /**
+   * Đăng nhập bằng Google OAuth2 (ID Token)
+   */
+  const loginWithGoogle = async (idToken) => {
+    try {
+      const response = await axiosClient.post('/api/auth/google', { idToken });
+      await completeAuthSession(response.data.accessToken);
+      return { success: true };
+    } catch (error) {
+      const message = error.response?.data?.message || 'Đăng nhập Google thất bại. Vui lòng thử lại!';
       return { success: false, message };
     }
   };
@@ -106,18 +136,13 @@ export const AuthProvider = ({ children }) => {
    */
   const logout = async () => {
     try {
-      const token = localStorage.getItem('refreshToken');
-      if (token) {
-        await axiosClient.post('/api/auth/logout', { refreshToken: token });
-      }
+      await axiosClient.post('/api/auth/logout');
     } catch (err) {
       console.warn('Lỗi gọi API logout:', err);
     } finally {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
+      setMemoryAccessToken(null);
       localStorage.removeItem('user');
       setAccessToken(null);
-      setRefreshToken(null);
       setUser(null);
     }
   };
@@ -136,9 +161,9 @@ export const AuthProvider = ({ children }) => {
   const value = {
     user,
     accessToken,
-    refreshToken,
     loading,
     login,
+    loginWithGoogle,
     register,
     logout,
     updateUser,

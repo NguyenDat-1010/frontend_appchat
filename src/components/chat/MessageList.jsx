@@ -18,10 +18,13 @@ const MessageList = () => {
   const messagesEndRef = useRef(null);
   const containerRef = useRef(null);
 
-  // Ref lưu chiều cao của danh sách trước khi nạp thêm tin nhắn cũ
+  // Ref lưu chiều cao và vị trí cuộn trước khi nạp thêm tin nhắn cũ
   const prevScrollHeightRef = useRef(0);
-  // Cờ đánh dấu có phải vừa tải tin nhắn cũ hay không
+  const prevScrollTopRef = useRef(0);
+  // Cờ đánh dấu có phải đang tải tin nhắn cũ hay không
   const isLoadingOlderRef = useRef(false);
+  // Cờ đánh dấu cần cuộn thẳng xuống đáy khi mở hội thoại mới
+  const shouldScrollToBottomRef = useRef(true);
   // Lưu ID cuộc hội thoại trước đó để phát hiện khi người dùng đổi sang hội thoại khác
   const prevConversationIdRef = useRef(currentConversation?._id);
 
@@ -34,6 +37,9 @@ const MessageList = () => {
     const container = containerRef.current;
     if (!container) return;
 
+    // Không tự động tải tin nhắn cũ nếu hội thoại mới mở chưa cuộn xuống đáy
+    if (shouldScrollToBottomRef.current) return;
+
     // Khi cuộn lên sát đỉnh (scrollTop <= 60px) và vẫn còn tin nhắn cũ hơn chưa tải
     if (
       container.scrollTop <= 60 &&
@@ -41,9 +47,9 @@ const MessageList = () => {
       !loadingOlderMessages &&
       !loadingMessages
     ) {
-      console.log('[MessageList] Người dùng cuộn lên đỉnh -> Tự động nạp tin nhắn cũ hơn');
-      // Lưu lại chiều cao hiện tại để sau khi chèn tin nhắn cũ sẽ bù lại vị trí cuộn
+      // Lưu lại chiều cao và scrollTop hiện tại để sau khi chèn tin nhắn cũ sẽ bù lại vị trí cuộn
       prevScrollHeightRef.current = container.scrollHeight;
+      prevScrollTopRef.current = container.scrollTop;
       isLoadingOlderRef.current = true;
       loadMoreMessages();
     }
@@ -52,36 +58,44 @@ const MessageList = () => {
   /**
    * GIỮ VỊ TRÍ CUỘN MƯỢT MÀ BẰNG useLayoutEffect:
    * Chạy đồng bộ ngay trước khi trình duyệt vẽ lại màn hình (paint):
-   * 1. Nếu vừa nạp tin nhắn cũ: Giữ nguyên vị trí mắt nhìn của người dùng, không bị nhảy giật.
-   * 2. Nếu là tin nhắn mới gửi/nhận hoặc vừa mở cuộc trò chuyện: Tự động cuộn xuống đáy.
+   * 1. Khi mở hội thoại mới và dữ liệu đã tải xong: Cuộn thẳng xuống đáy ngay lập tức.
+   * 2. Khi vừa nạp xong tin nhắn cũ: Giữ nguyên vị trí mắt nhìn của người dùng, không bị nhảy giật.
+   * 3. Khi có tin nhắn mới gửi/nhận: Tự động cuộn xuống đáy.
    */
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const isNewConversation = prevConversationIdRef.current !== currentConversation?._id;
-    prevConversationIdRef.current = currentConversation?._id;
-
     if (isNewConversation) {
-      // Khi đổi sang hội thoại khác -> Luôn cuộn xuống đáy ngay lập tức
+      prevConversationIdRef.current = currentConversation?._id;
+      shouldScrollToBottomRef.current = true;
+      isLoadingOlderRef.current = false;
+    }
+
+    // Chờ tải xong tin nhắn ban đầu của hội thoại mới rồi mới cuộn xuống đáy
+    if (loadingMessages) return;
+
+    if (shouldScrollToBottomRef.current) {
       container.scrollTop = container.scrollHeight;
+      shouldScrollToBottomRef.current = false;
       isLoadingOlderRef.current = false;
       return;
     }
 
     if (isLoadingOlderRef.current) {
-      // Tính độ chênh lệch chiều cao khi tin nhắn cũ được chèn thêm vào đầu danh sách
+      // Chờ API tải tin nhắn cũ hoàn tất rồi mới bù vị trí cuộn
+      if (loadingOlderMessages) return;
       const heightDifference = container.scrollHeight - prevScrollHeightRef.current;
-      // Bù lại vị trí cuộn tương ứng để nội dung hiển thị đứng yên
-      container.scrollTop = heightDifference;
+      container.scrollTop = prevScrollTopRef.current + heightDifference;
       isLoadingOlderRef.current = false;
     } else {
       // Tin nhắn mới phát sinh -> Cuộn xuống cuối
-      if (messagesEndRef.current && !loadingMessages) {
+      if (messagesEndRef.current) {
         messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
       }
     }
-  }, [messages, loadingMessages, currentConversation?._id]);
+  }, [messages, loadingMessages, loadingOlderMessages, currentConversation?._id]);
 
   return (
     <Box

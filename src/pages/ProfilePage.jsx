@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { GoogleLogin } from '@react-oauth/google';
 import {
   Box,
   Container,
@@ -12,9 +13,6 @@ import {
   Divider,
   Alert,
   CircularProgress,
-  Chip,
-  TextField,
-  InputAdornment,
   Stack,
   Tooltip,
 } from '@mui/material';
@@ -22,27 +20,41 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import PersonIcon from '@mui/icons-material/Person';
 import EmailIcon from '@mui/icons-material/Email';
-import BadgeIcon from '@mui/icons-material/Badge';
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import CancelIcon from '@mui/icons-material/Cancel';
-import OnlineBadge from '../components/common/OnlineBadge';
 import { useAuth } from '../context/AuthContext';
-import { useSocket } from '../context/SocketContext';
 import axiosClient from '../api/axiosClient';
 import { formatTime } from '../utils/formatters';
 
 const ProfilePage = () => {
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
-  const { socket } = useSocket();
 
   const fileInputRef = useRef(null);
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const handleGoogleLink = async ({ credential }) => {
+    setLinkingGoogle(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      await axiosClient.post('/api/auth/google/link', { idToken: credential });
+      updateUser({ googleLinked: true });
+      setSuccess('Đã liên kết tài khoản Google.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Không thể liên kết Google. Vui lòng thử lại.');
+    } finally {
+      setLinkingGoogle(false);
+    }
+  };
 
   // Xử lý khi người dùng chọn file ảnh từ máy tính
   const handleFileChange = (e) => {
@@ -94,12 +106,12 @@ const ProfilePage = () => {
     try {
       /**
        * Gửi tệp avatar lên backend qua định dạng multipart/form-data
-       * API chuẩn: PUT /api/user/profile (hoặc theo API mà backend bạn định nghĩa)
+       * API: PATCH /api/user/profile
        */
       const formData = new FormData();
       formData.append('avatar', selectedFile);
 
-      const res = await axiosClient.put('/api/user/profile', formData, {
+      const res = await axiosClient.patch('/api/user/profile', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -177,22 +189,20 @@ const ProfilePage = () => {
               }}
             >
               <Box sx={{ position: 'relative' }}>
-                <OnlineBadge isOnline={Boolean(socket?.connected)}>
-                  <Avatar
-                    src={currentAvatarSrc}
-                    alt={user?.username}
-                    sx={{
-                      width: 120,
-                      height: 120,
-                      border: '4px solid #ffffff',
-                      boxShadow: 3,
-                      fontSize: '3rem',
-                      bgcolor: '#1565c0',
-                    }}
-                  >
-                    {user?.username?.charAt(0).toUpperCase()}
-                  </Avatar>
-                </OnlineBadge>
+                <Avatar
+                  src={currentAvatarSrc}
+                  alt={user?.username}
+                  sx={{
+                    width: 120,
+                    height: 120,
+                    border: '4px solid #ffffff',
+                    boxShadow: 3,
+                    fontSize: '3rem',
+                    bgcolor: '#1565c0',
+                  }}
+                >
+                  {user?.username?.charAt(0).toUpperCase()}
+                </Avatar>
 
                 {/* Input chọn file ẩn */}
                 <input
@@ -231,15 +241,6 @@ const ProfilePage = () => {
                 {user?.email}
               </Typography>
 
-              {/* Nhãn trạng thái Online */}
-              <Chip
-                label={socket?.connected ? 'Đang hoạt động' : 'Ngoại tuyến'}
-                color={socket?.connected ? 'success' : 'default'}
-                size="small"
-                variant="outlined"
-                sx={{ mt: 1, fontWeight: 500 }}
-              />
-
               {/* Nút lưu/hủy khi vừa chọn ảnh mới */}
               {selectedFile && (
                 <Stack direction="row" spacing={1.5} sx={{ mt: 2.5 }}>
@@ -269,71 +270,159 @@ const ProfilePage = () => {
 
             <Divider sx={{ my: 2 }} />
 
-            {/* Thông tin chi tiết tài khoản (Chỉ xem) */}
+            {/* Thông tin chi tiết tài khoản (Chỉ hiển thị, không click) */}
             <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 2, textTransform: 'uppercase', letterSpacing: 0.5 }}>
               Chi tiết tài khoản
             </Typography>
 
-            <Stack spacing={2.5}>
-              <TextField
-                label="Tên người dùng (Username)"
-                value={user?.username || ''}
-                fullWidth
-                size="small"
-                InputProps={{
-                  readOnly: true,
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <PersonIcon color="action" />
-                    </InputAdornment>
-                  ),
+            <Stack spacing={2}>
+              {/* Tên người dùng */}
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  p: 2,
+                  bgcolor: '#f8f9fa',
+                  borderRadius: 2,
+                  border: '1px solid #e0e0e0',
+                  userSelect: 'none',
+                  cursor: 'default',
+                  pointerEvents: 'none',
                 }}
-                helperText="Tên người dùng không thể chỉnh sửa tại đây"
-              />
-
-              <TextField
-                label="Địa chỉ Email"
-                value={user?.email || ''}
-                fullWidth
-                size="small"
-                InputProps={{
-                  readOnly: true,
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <EmailIcon color="action" />
-                    </InputAdornment>
-                  ),
-                }}
-                helperText="Email dùng để đăng nhập vào hệ thống"
-              />
-
-              <TextField
-                label="Mã định danh tài khoản (User ID)"
-                value={user?._id || user?.id || ''}
-                fullWidth
-                size="small"
-                InputProps={{
-                  readOnly: true,
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <BadgeIcon color="action" />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-
-              {user?.createdAt && (
-                <TextField
-                  label="Ngày tham gia"
-                  value={formatTime(user.createdAt)}
-                  fullWidth
-                  size="small"
-                  InputProps={{
-                    readOnly: true,
+              >
+                <Box
+                  sx={{
+                    mr: 2,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 42,
+                    height: 42,
+                    borderRadius: 2,
+                    bgcolor: '#e3f2fd',
+                    color: '#1976d2',
                   }}
-                />
+                >
+                  <PersonIcon />
+                </Box>
+                <Box sx={{ flexGrow: 1 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={500} display="block">
+                    Tên người dùng
+                  </Typography>
+                  <Typography variant="body1" fontWeight={600} color="text.primary">
+                    {user?.username || '—'}
+                  </Typography>
+                </Box>
+              </Box>
+
+              {/* Địa chỉ Email */}
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  p: 2,
+                  bgcolor: '#f8f9fa',
+                  borderRadius: 2,
+                  border: '1px solid #e0e0e0',
+                  userSelect: 'none',
+                  cursor: 'default',
+                  pointerEvents: 'none',
+                }}
+              >
+                <Box
+                  sx={{
+                    mr: 2,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 42,
+                    height: 42,
+                    borderRadius: 2,
+                    bgcolor: '#e3f2fd',
+                    color: '#1976d2',
+                  }}
+                >
+                  <EmailIcon />
+                </Box>
+                <Box sx={{ flexGrow: 1 }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={500} display="block">
+                    Địa chỉ Email
+                  </Typography>
+                  <Typography variant="body1" fontWeight={600} color="text.primary">
+                    {user?.email || '—'}
+                  </Typography>
+                </Box>
+              </Box>
+
+              {/* Ngày tham gia */}
+              {user?.createdAt && (
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    p: 2,
+                    bgcolor: '#f8f9fa',
+                    borderRadius: 2,
+                    border: '1px solid #e0e0e0',
+                    userSelect: 'none',
+                    cursor: 'default',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <Box
+                    sx={{
+                      mr: 2,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: 42,
+                      height: 42,
+                      borderRadius: 2,
+                      bgcolor: '#e3f2fd',
+                      color: '#1976d2',
+                    }}
+                  >
+                    <CalendarTodayIcon />
+                  </Box>
+                  <Box sx={{ flexGrow: 1 }}>
+                    <Typography variant="caption" color="text.secondary" fontWeight={500} display="block">
+                      Ngày tham gia
+                    </Typography>
+                    <Typography variant="body1" fontWeight={600} color="text.primary">
+                      {formatTime(user.createdAt)}
+                    </Typography>
+                  </Box>
+                </Box>
               )}
             </Stack>
+
+            {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+              <Box sx={{ mt: 3 }}>
+                <Divider sx={{ mb: 2 }} />
+                <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                  Liên kết Google
+                </Typography>
+                {user?.googleLinked ? (
+                  <Typography variant="body2" color="text.secondary">Đã liên kết</Typography>
+                ) : linkingGoogle ? (
+                  <CircularProgress size={24} aria-label="Đang liên kết Google" />
+                ) : (
+                  <>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                      Chọn tài khoản Google có cùng email với tài khoản AppChat.
+                    </Typography>
+                    <GoogleLogin
+                      text="continue_with"
+                      onSuccess={handleGoogleLink}
+                      onError={() => {
+                        setSuccess('');
+                        setError('Không thể liên kết Google. Vui lòng thử lại.');
+                      }}
+                    />
+                  </>
+                )}
+              </Box>
+            )}
           </CardContent>
         </Card>
       </Container>

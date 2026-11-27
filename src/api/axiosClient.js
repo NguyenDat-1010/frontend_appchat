@@ -5,10 +5,23 @@ const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
 const axiosClient = axios.create({
   baseURL,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+// Lưu accessToken trong memory thay vì localStorage để hạn chế rủi ro XSS
+let memoryAccessToken = null;
+let onTokenRefreshedCallback = null;
+
+export const setMemoryAccessToken = (token) => {
+  memoryAccessToken = token || null;
+};
+
+export const setOnTokenRefreshed = (callback) => {
+  onTokenRefreshedCallback = callback;
+};
 
 // Flag và hàng đợi để tránh gọi refresh token nhiều lần cùng lúc khi có nhiều request 401
 let isRefreshing = false;
@@ -30,9 +43,8 @@ const processQueue = (error, token = null) => {
  */
 axiosClient.interceptors.request.use(
   (config) => {
-    const accessToken = localStorage.getItem('accessToken');
-    if (accessToken) {
-      config.headers.Authorization = `Bearer ${accessToken}`;
+    if (memoryAccessToken) {
+      config.headers.Authorization = `Bearer ${memoryAccessToken}`;
     }
     return config;
   },
@@ -42,7 +54,7 @@ axiosClient.interceptors.request.use(
 );
 
 /**
- * Response Interceptor: Xử lý khi token hết hạn (401), tự động gọi API refresh token
+ * Response Interceptor: Xử lý khi token hết hạn (401), tự động gọi API refresh token (qua HttpOnly Cookie)
  */
 axiosClient.interceptors.response.use(
   (response) => {
@@ -51,8 +63,10 @@ axiosClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // Nếu lỗi 401 và không phải là request refresh token và request chưa từng retry
-    if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url.includes('/api/auth/refresh')) {
+    // Lỗi ID token Google cần hiển thị trực tiếp, kể cả khi người dùng đã đăng nhập.
+    if (error.response?.status === 401 &&
+        error.response.data?.code !== 'GOOGLE_CREDENTIAL_REJECTED' &&
+        originalRequest && !originalRequest._retry && !originalRequest.url?.includes('/api/auth/refresh')) {
       if (isRefreshing) {
         // Đưa request vào hàng đợi chờ refresh token hoàn tất
         return new Promise((resolve, reject) => {
@@ -70,28 +84,15 @@ axiosClient.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (!refreshToken) {
-        // Không có refresh token -> Đăng xuất người dùng
-        isRefreshing = false;
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
-        window.location.href = '/login';
-        return Promise.reject(error);
-      }
-
       try {
-        // Gọi API backend cấp phát access token mới
-        const res = await axios.post(`${baseURL}/api/auth/refresh`, {
-          refreshToken,
-        });
+        // Gọi API backend cấp phát access token mới (refreshToken tự gửi qua HttpOnly cookie)
+        const res = await axios.post(`${baseURL}/api/auth/refresh`, {}, { withCredentials: true });
 
-        const { accessToken: newAccessToken, refreshToken: newRefreshToken } = res.data;
+        const { accessToken: newAccessToken } = res.data;
 
-        localStorage.setItem('accessToken', newAccessToken);
-        if (newRefreshToken) {
-          localStorage.setItem('refreshToken', newRefreshToken);
+        setMemoryAccessToken(newAccessToken);
+        if (onTokenRefreshedCallback) {
+          onTokenRefreshedCallback(newAccessToken);
         }
 
         axiosClient.defaults.headers.common.Authorization = `Bearer ${newAccessToken}`;
@@ -102,8 +103,7 @@ axiosClient.interceptors.response.use(
       } catch (refreshError) {
         // Khi refresh token không hợp lệ hoặc đã hết hạn
         processQueue(refreshError, null);
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+        setMemoryAccessToken(null);
         localStorage.removeItem('user');
         window.location.href = '/login';
         return Promise.reject(refreshError);

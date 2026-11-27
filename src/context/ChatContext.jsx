@@ -75,6 +75,8 @@ export const ChatProvider = ({ children }) => {
 
       setCurrentConversation(conversation);
       setMessages([]);
+      setHasMoreMessages(false);
+      setNextCursor(null);
       setLoadingMessages(true);
 
       try {

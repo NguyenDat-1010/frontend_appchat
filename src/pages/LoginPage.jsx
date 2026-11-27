@@ -8,14 +8,17 @@ import {
   Button,
   Alert,
   CircularProgress,
+  Divider,
   Link as MuiLink,
 } from '@mui/material';
+import { GoogleLogin } from '@react-oauth/google';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const LoginPage = () => {
   const navigate = useNavigate();
-  const { login, user } = useAuth();
+  const { login, loginWithGoogle, user } = useAuth();
+  const hasGoogleClientId = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -111,6 +114,30 @@ const LoginPage = () => {
             >
               {submitting ? <CircularProgress size={24} color="inherit" /> : 'Đăng Nhập'}
             </Button>
+
+            {hasGoogleClientId && (
+              <>
+                <Divider sx={{ my: 2 }}>Hoặc</Divider>
+                <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
+                  <GoogleLogin
+                    onSuccess={async (credentialResponse) => {
+                      setError('');
+                      setSubmitting(true);
+                      const result = await loginWithGoogle(credentialResponse.credential);
+                      setSubmitting(false);
+                      if (result.success) {
+                        navigate('/', { replace: true });
+                      } else {
+                        setError(result.message);
+                      }
+                    }}
+                    onError={() => {
+                      setError('Đăng nhập Google thất bại. Vui lòng thử lại!');
+                    }}
+                  />
+                </Box>
+              </>
+            )}
 
             <Box sx={{ textAlign: 'center', mt: 2 }}>
               <Typography variant="body2">
