@@ -53,7 +53,7 @@ const ChatWindow = () => {
       >
         <Toolbar sx={{ minHeight: '64px !important', px: 2 }}>
           {currentConversation.isGroup ? (
-            <Avatar sx={{ bgcolor: '#1976d2', mr: 2 }}>
+            <Avatar src={avatar} alt={name} sx={{ bgcolor: '#1976d2', mr: 2 }}>
               <GroupIcon />
             </Avatar>
           ) : (
@@ -96,7 +96,7 @@ const ChatWindow = () => {
       </AppBar>
 
       {/* Khung hiển thị danh sách tin nhắn */}
-      <MessageList />
+      <MessageList key={currentConversation._id} />
 
       {/* Khung nhập tin nhắn và đính kèm */}
       <MessageInput />

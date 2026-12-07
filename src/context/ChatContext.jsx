@@ -17,6 +17,7 @@ export const ChatProvider = ({ children }) => {
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   const [nextCursor, setNextCursor] = useState(null);
+  const messageRequestRef = useRef(null);
 
   // Ref lưu currentConversation để tránh stale closure trong socket callbacks
   const currentConversationRef = useRef(currentConversation);
@@ -67,21 +68,23 @@ export const ChatProvider = ({ children }) => {
    */
   const selectConversation = useCallback(
     async (conversation) => {
-      if (!conversation) {
-        setCurrentConversation(null);
-        setMessages([]);
-        return;
-      }
+      messageRequestRef.current?.abort();
+      const request = conversation ? new AbortController() : null;
+      messageRequestRef.current = request;
 
       setCurrentConversation(conversation);
       setMessages([]);
       setHasMoreMessages(false);
       setNextCursor(null);
-      setLoadingMessages(true);
+      setLoadingOlderMessages(false);
+      setLoadingMessages(Boolean(conversation));
+      if (!request) return;
 
+      const { signal } = request;
       try {
         // Tải 20 tin nhắn mới nhất
-        const res = await axiosClient.get(`/api/message/${conversation._id}?limit=20`);
+        const res = await axiosClient.get(`/api/message/${conversation._id}?limit=20`, { signal });
+        if (signal.aborted) return;
         const fetchedMessages = res.data?.data || [];
         const pagination = res.data?.pagination || {};
 
@@ -94,9 +97,9 @@ export const ChatProvider = ({ children }) => {
           markConversationAsRead(conversation._id);
         }
       } catch (error) {
-        console.error('Lỗi khi tải tin nhắn của hội thoại:', error);
+        if (!signal.aborted) console.error('Lỗi khi tải tin nhắn của hội thoại:', error);
       } finally {
-        setLoadingMessages(false);
+        if (!signal.aborted) setLoadingMessages(false);
       }
     },
     [markConversationAsRead]
@@ -106,13 +109,16 @@ export const ChatProvider = ({ children }) => {
    * Tải thêm tin nhắn cũ hơn (phân trang bằng con trỏ before)
    */
   const loadMoreMessages = useCallback(async () => {
-    if (!currentConversation || !hasMoreMessages || !nextCursor || loadingOlderMessages) return;
+    const signal = messageRequestRef.current?.signal;
+    if (!currentConversation || !hasMoreMessages || !nextCursor || loadingOlderMessages || !signal) return;
 
     setLoadingOlderMessages(true);
     try {
       const res = await axiosClient.get(
-        `/api/message/${currentConversation._id}?before=${encodeURIComponent(nextCursor)}&limit=20`
+        `/api/message/${currentConversation._id}?before=${encodeURIComponent(nextCursor)}&limit=20`,
+        { signal }
       );
+      if (signal.aborted) return;
       const olderMessages = res.data?.data || [];
       const pagination = res.data?.pagination || {};
 
@@ -127,9 +133,9 @@ export const ChatProvider = ({ children }) => {
       setNextCursor(pagination.nextCursor || null);
       return olderMessages.length;
     } catch (error) {
-      console.error('Lỗi khi tải thêm tin nhắn cũ:', error);
+      if (!signal.aborted) console.error('Lỗi khi tải thêm tin nhắn cũ:', error);
     } finally {
-      setLoadingOlderMessages(false);
+      if (!signal.aborted) setLoadingOlderMessages(false);
     }
   }, [currentConversation, hasMoreMessages, nextCursor, loadingOlderMessages]);
 
@@ -213,11 +219,12 @@ export const ChatProvider = ({ children }) => {
   /**
    * Tạo nhóm chat mới
    */
-  const createGroupConversation = async ({ name, participants }) => {
+  const createGroupConversation = async ({ name, participants, avatarFile }) => {
     try {
-      const res = await axiosClient.post('/api/conversation/group/create', {
+      const res = await axiosClient.postForm('/api/conversation/group/create', {
         name,
         participants,
+        avatar: avatarFile,
       });
       const groupConv = res.data?.conversation;
       await fetchConversations();
@@ -234,11 +241,11 @@ export const ChatProvider = ({ children }) => {
   /**
    * Cập nhật thông tin nhóm (Tên, Ảnh đại diện)
    */
-  const updateGroupInfo = async (conversationId, { name, avatar }) => {
+  const updateGroupInfo = async (conversationId, { name, avatarFile }) => {
     try {
-      const res = await axiosClient.put(`/api/conversation/group/${conversationId}`, {
+      const res = await axiosClient.putForm(`/api/conversation/group/${conversationId}`, {
         name,
-        avatar,
+        avatar: avatarFile,
       });
       const updatedConv = res.data?.conversation;
       // Cập nhật lại trong danh sách hội thoại
@@ -290,8 +297,7 @@ export const ChatProvider = ({ children }) => {
       if (user?._id?.toString() === userIdToRemove?.toString()) {
         setConversations((prev) => prev.filter((c) => c._id !== conversationId));
         if (currentConversationRef.current?._id === conversationId) {
-          setCurrentConversation(null);
-          setMessages([]);
+          selectConversation(null);
         }
       } else {
         setConversations((prev) =>
@@ -439,8 +445,7 @@ export const ChatProvider = ({ children }) => {
       console.log('[Socket] Nhận sự kiện group:left:', conversationId);
       setConversations((prev) => prev.filter((c) => c._id !== conversationId));
       if (currentConversationRef.current?._id === conversationId) {
-        setCurrentConversation(null);
-        setMessages([]);
+        selectConversation(null);
       }
     };
 
@@ -476,7 +481,7 @@ export const ChatProvider = ({ children }) => {
       socket.off('group:left', handleGroupLeft);
       socket.off('group:updated', handleGroupUpdated);
     };
-  }, [socket, user, markConversationAsRead, fetchConversations]);
+  }, [socket, user, markConversationAsRead, fetchConversations, selectConversation]);
 
   const value = {
     conversations,

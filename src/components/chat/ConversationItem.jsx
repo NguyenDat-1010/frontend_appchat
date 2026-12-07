@@ -41,7 +41,7 @@ const ConversationItem = ({ conversation, isSelected, onClick, currentUserId, on
     >
       <ListItemAvatar>
         {conversation.isGroup ? (
-          <Avatar sx={{ bgcolor: '#1976d2' }}>
+          <Avatar src={avatar} alt={name} sx={{ bgcolor: '#1976d2' }}>
             <GroupIcon />
           </Avatar>
         ) : (

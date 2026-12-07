@@ -19,6 +19,7 @@ import {
   Chip,
 } from '@mui/material';
 import GroupAddIcon from '@mui/icons-material/GroupAdd';
+import GroupAvatarPicker from './GroupAvatarPicker';
 import OnlineBadge from '../common/OnlineBadge';
 import axiosClient from '../../api/axiosClient';
 import { useChat } from '../../context/ChatContext';
@@ -28,6 +29,7 @@ const CreateGroupModal = ({ open, onClose }) => {
   const { createGroupConversation } = useChat();
   const { onlineUsers } = useSocket();
   const [groupName, setGroupName] = useState('');
+  const [avatarFile, setAvatarFile] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [selectedUsers, setSelectedUsers] = useState([]);
@@ -82,6 +84,7 @@ const CreateGroupModal = ({ open, onClose }) => {
     const res = await createGroupConversation({
       name: groupName.trim(),
       participants: selectedUsers.map((u) => u._id),
+      avatarFile,
     });
 
     setSubmitting(false);
@@ -95,6 +98,7 @@ const CreateGroupModal = ({ open, onClose }) => {
 
   const handleClose = () => {
     setGroupName('');
+    setAvatarFile(null);
     setSearchTerm('');
     setSearchResults([]);
     setSelectedUsers([]);
@@ -103,7 +107,7 @@ const CreateGroupModal = ({ open, onClose }) => {
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={submitting ? undefined : handleClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <GroupAddIcon color="primary" />
         Tạo Nhóm Chat Mới
@@ -124,6 +128,8 @@ const CreateGroupModal = ({ open, onClose }) => {
           onChange={(e) => setGroupName(e.target.value)}
           sx={{ mb: 2 }}
         />
+
+        <GroupAvatarPicker file={avatarFile} onChange={setAvatarFile} disabled={submitting} />
 
         {selectedUsers.length > 0 && (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 2 }}>

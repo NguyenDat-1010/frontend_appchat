@@ -26,12 +26,12 @@ import {
   Tooltip,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import GroupIcon from '@mui/icons-material/Group';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import ExitToAppIcon from '@mui/icons-material/ExitToApp';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import SaveIcon from '@mui/icons-material/Save';
+import GroupAvatarPicker from '../components/chat/GroupAvatarPicker';
 import OnlineBadge from '../components/common/OnlineBadge';
 import axiosClient from '../api/axiosClient';
 import { useChat } from '../context/ChatContext';
@@ -47,7 +47,7 @@ const GroupSettingsPage = () => {
 
   const [conversation, setConversation] = useState(null);
   const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState('');
+  const [avatarFile, setAvatarFile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -60,13 +60,16 @@ const GroupSettingsPage = () => {
   const [selectedUserIds, setSelectedUserIds] = useState([]);
   const [searching, setSearching] = useState(false);
 
+  useEffect(() => {
+    setAvatarFile(null);
+  }, [conversationId]);
+
   // Lấy dữ liệu hội thoại nhóm từ conversations state hoặc API
   useEffect(() => {
     const found = conversations.find((c) => c._id === conversationId && c.isGroup);
     if (found) {
       setConversation(found);
       setName(found.name || '');
-      setAvatar(found.avatar || '');
       setLoading(false);
     } else {
       // Nếu chưa có trong cache, fetch lại danh sách hội thoại
@@ -78,7 +81,6 @@ const GroupSettingsPage = () => {
           if (current) {
             setConversation(current);
             setName(current.name || '');
-            setAvatar(current.avatar || '');
           } else {
             setError('Không tìm thấy thông tin nhóm chat');
           }
@@ -98,7 +100,6 @@ const GroupSettingsPage = () => {
       if (updatedConv._id === conversationId) {
         setConversation((prev) => ({ ...prev, ...updatedConv }));
         setName(updatedConv.name || '');
-        setAvatar(updatedConv.avatar || '');
       }
     };
 
@@ -153,11 +154,13 @@ const GroupSettingsPage = () => {
 
     const res = await updateGroupInfo(conversationId, {
       name: name.trim(),
-      avatar: avatar.trim(),
+      avatarFile,
     });
 
     setSaving(false);
     if (res.success) {
+      setConversation((prev) => ({ ...prev, ...res.conversation }));
+      setAvatarFile(null);
       setSuccess('Cập nhật thông tin nhóm thành công!');
       setTimeout(() => setSuccess(''), 3000);
     } else {
@@ -279,44 +282,23 @@ const GroupSettingsPage = () => {
               </Typography>
 
               <Box component="form" onSubmit={handleSaveInfo}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexDirection: { xs: 'column', sm: 'row' },
-                    alignItems: 'center',
-                    gap: 3,
-                    mb: 3,
-                  }}
-                >
-                  {/* Xem trước Avatar */}
-                  <Avatar
-                    src={avatar}
-                    alt={name}
-                    sx={{ width: 90, height: 90, bgcolor: '#1976d2', boxShadow: 2 }}
-                  >
-                    <GroupIcon sx={{ fontSize: 45 }} />
-                  </Avatar>
-
-                  <Box sx={{ flex: 1, width: '100%' }}>
-                    <TextField
-                      fullWidth
-                      label="URL Ảnh đại diện nhóm"
-                      placeholder="https://example.com/avatar.jpg"
-                      size="small"
-                      value={avatar}
-                      onChange={(e) => setAvatar(e.target.value)}
-                      sx={{ mb: 2 }}
-                    />
-                    <TextField
-                      fullWidth
-                      required
-                      label="Tên nhóm chat"
-                      size="small"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                  </Box>
-                </Box>
+                <GroupAvatarPicker
+                  key={conversationId}
+                  file={avatarFile}
+                  currentAvatar={conversation?.avatar}
+                  onChange={setAvatarFile}
+                  disabled={saving}
+                />
+                <TextField
+                  fullWidth
+                  required
+                  label="Tên nhóm chat"
+                  size="small"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  disabled={saving}
+                  sx={{ mb: 3 }}
+                />
 
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <Button
