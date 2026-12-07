@@ -5,9 +5,24 @@ import { useSocket } from './SocketContext';
 
 const ChatContext = createContext(null);
 
+const messageCursor = (message) => `${message.createdAt}_${message._id}`;
+
+const mergeMessages = (previous, incoming) => {
+  const byId = new Map(previous.map((message) => [message._id, message]));
+  for (const message of incoming) {
+    const existing = byId.get(message._id);
+    byId.set(message._id, existing ? {
+      ...existing,
+      ...message,
+      readBy: [...new Set([...(existing.readBy || []), ...(message.readBy || [])])],
+    } : message);
+  }
+  return [...byId.values()].sort((first, second) => messageCursor(first).localeCompare(messageCursor(second)));
+};
+
 export const ChatProvider = ({ children }) => {
   const { user } = useAuth();
-  const { socket } = useSocket();
+  const { socket, readyConnection } = useSocket();
 
   const [conversations, setConversations] = useState([]);
   const [currentConversation, setCurrentConversation] = useState(null);
@@ -18,6 +33,7 @@ export const ChatProvider = ({ children }) => {
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   const [nextCursor, setNextCursor] = useState(null);
   const messageRequestRef = useRef(null);
+  const [finishedHistory, setFinishedHistory] = useState(null);
 
   // Ref lưu currentConversation để tránh stale closure trong socket callbacks
   const currentConversationRef = useRef(currentConversation);
@@ -28,23 +44,28 @@ export const ChatProvider = ({ children }) => {
   /**
    * Lấy danh sách cuộc trò chuyện của người dùng hiện tại
    */
+  const conversationRequestRef = useRef(null);
   const fetchConversations = useCallback(async () => {
     if (!user) return;
+    conversationRequestRef.current?.abort();
+    const request = new AbortController();
+    conversationRequestRef.current = request;
     setLoadingConversations(true);
     try {
-      const res = await axiosClient.get('/api/conversation');
+      const res = await axiosClient.get('/api/conversation', { signal: request.signal });
       // Dữ liệu trả về từ backend: { message: "...", data: [...] }
       const list = res.data?.data || [];
-      setConversations(list);
+      if (!request.signal.aborted) setConversations(list);
     } catch (error) {
-      console.error('Lỗi khi tải danh sách hội thoại:', error);
+      if (!request.signal.aborted) console.error('Lỗi khi tải danh sách hội thoại:', error);
     } finally {
-      setLoadingConversations(false);
+      if (!request.signal.aborted) setLoadingConversations(false);
     }
   }, [user]);
 
   useEffect(() => {
     fetchConversations();
+    return () => conversationRequestRef.current?.abort();
   }, [fetchConversations]);
 
   /**
@@ -69,10 +90,20 @@ export const ChatProvider = ({ children }) => {
   const selectConversation = useCallback(
     async (conversation) => {
       messageRequestRef.current?.abort();
-      const request = conversation ? new AbortController() : null;
+      const request = conversation ? {
+        controller: new AbortController(),
+        conversationId: conversation._id,
+        cursor: null,
+        syncedConnection: null,
+        loadingOlder: false,
+        abort() { this.controller.abort(); },
+        get signal() { return this.controller.signal; },
+      } : null;
       messageRequestRef.current = request;
 
+      currentConversationRef.current = conversation;
       setCurrentConversation(conversation);
+      setFinishedHistory(null);
       setMessages([]);
       setHasMoreMessages(false);
       setNextCursor(null);
@@ -88,9 +119,10 @@ export const ChatProvider = ({ children }) => {
         const fetchedMessages = res.data?.data || [];
         const pagination = res.data?.pagination || {};
 
-        setMessages(fetchedMessages);
+        request.cursor = fetchedMessages.length ? messageCursor(fetchedMessages.at(-1)) : 'start';
+        setMessages((previous) => mergeMessages(previous, fetchedMessages));
         setHasMoreMessages(pagination.hasMore || false);
-        setNextCursor(pagination.nextCursor || null);
+        setNextCursor(pagination.nextBeforeCursor || pagination.nextCursor || null);
 
         // Đánh dấu đã đọc
         if (conversation.unreadCount > 0) {
@@ -99,55 +131,140 @@ export const ChatProvider = ({ children }) => {
       } catch (error) {
         if (!signal.aborted) console.error('Lỗi khi tải tin nhắn của hội thoại:', error);
       } finally {
-        if (!signal.aborted) setLoadingMessages(false);
+        if (!signal.aborted) {
+          setLoadingMessages(false);
+          setFinishedHistory(request);
+        }
       }
     },
     [markConversationAsRead]
   );
 
+  useEffect(() => {
+    if (!user) {
+      selectConversation(null);
+      setConversations([]);
+    }
+    return () => messageRequestRef.current?.abort();
+  }, [user?._id, selectConversation]);
+
+  useEffect(() => {
+    if (readyConnection?.socket === socket && socket.connected) fetchConversations();
+  }, [readyConnection, socket, fetchConversations]);
+
+  useEffect(() => {
+    const request = finishedHistory;
+    if (!request || request !== messageRequestRef.current ||
+        !readyConnection || readyConnection.socket !== socket ||
+        request.syncedConnection === readyConnection) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    let retryTimer;
+    let retryDelay = 1000;
+    const isCurrent = () => !signal.aborted && !request.signal.aborted &&
+      socket.connected && socket.id === readyConnection.id;
+
+    const catchUp = async () => {
+      try {
+        if (!isCurrent()) return;
+        if (!request.cursor) {
+          const { data } = await axiosClient.get(`/api/message/${request.conversationId}`, { signal });
+          if (!isCurrent()) return;
+          setMessages((previous) => mergeMessages(previous, data.data));
+          request.cursor = data.data.length ? messageCursor(data.data.at(-1)) : 'start';
+          setHasMoreMessages(data.pagination.hasMore);
+          setNextCursor(data.pagination.nextBeforeCursor || data.pagination.nextCursor);
+        }
+
+        let hasMore;
+        do {
+          const { data } = await axiosClient.get(`/api/message/${request.conversationId}`, {
+            params: { after: request.cursor, limit: 100 },
+            signal,
+          });
+          if (!isCurrent()) return;
+          setMessages((previous) => mergeMessages(previous, data.data));
+          request.cursor = data.pagination.nextCursor || request.cursor;
+          hasMore = data.pagination.hasMore;
+        } while (hasMore);
+
+        request.syncedConnection = readyConnection;
+        markConversationAsRead(request.conversationId);
+      } catch (error) {
+        if (!isCurrent()) return;
+        const status = error.response?.status;
+        if (status === 403 || status === 404) {
+          selectConversation(null);
+          fetchConversations();
+        } else if (!status || status === 429 || status >= 500) {
+          const retryAfter = Number(error.response?.headers?.['retry-after']) * 1000;
+          retryTimer = setTimeout(catchUp, Math.max(retryDelay, retryAfter || 0));
+          retryDelay = Math.min(retryDelay * 2, 30000);
+        } else {
+          console.warn('Không thể đồng bộ tin nhắn:', error.message);
+        }
+      }
+    };
+
+    const cancel = () => {
+      clearTimeout(retryTimer);
+      controller.abort();
+    };
+    request.signal.addEventListener('abort', cancel, { once: true });
+    catchUp();
+    return () => {
+      request.signal.removeEventListener('abort', cancel);
+      cancel();
+    };
+  }, [finishedHistory, readyConnection, socket, markConversationAsRead, selectConversation, fetchConversations]);
+
   /**
    * Tải thêm tin nhắn cũ hơn (phân trang bằng con trỏ before)
    */
   const loadMoreMessages = useCallback(async () => {
-    const signal = messageRequestRef.current?.signal;
-    if (!currentConversation || !hasMoreMessages || !nextCursor || loadingOlderMessages || !signal) return;
+    const request = messageRequestRef.current;
+    if (!request || request.conversationId !== currentConversation?._id ||
+        !request.cursor || request.signal.aborted || request.loadingOlder || !hasMoreMessages || !nextCursor) return;
 
+    const { signal } = request;
+    request.loadingOlder = true;
     setLoadingOlderMessages(true);
     try {
       const res = await axiosClient.get(
-        `/api/message/${currentConversation._id}?before=${encodeURIComponent(nextCursor)}&limit=20`,
+        `/api/message/${request.conversationId}?before=${encodeURIComponent(nextCursor)}&limit=20`,
         { signal }
       );
       if (signal.aborted) return;
       const olderMessages = res.data?.data || [];
       const pagination = res.data?.pagination || {};
 
-      setMessages((prevMessages) => {
-        // CHỐNG TRÙNG MESSAGE: Chỉ chèn các tin nhắn chưa có trong state
-        const existingIds = new Set(prevMessages.map((m) => m._id));
-        const uniqueOlder = olderMessages.filter((m) => !existingIds.has(m._id));
-        return [...uniqueOlder, ...prevMessages];
-      });
+      setMessages((prevMessages) => mergeMessages(prevMessages, olderMessages));
 
       setHasMoreMessages(pagination.hasMore || false);
-      setNextCursor(pagination.nextCursor || null);
+      setNextCursor(pagination.nextBeforeCursor || pagination.nextCursor || null);
       return olderMessages.length;
     } catch (error) {
       if (!signal.aborted) console.error('Lỗi khi tải thêm tin nhắn cũ:', error);
     } finally {
+      request.loadingOlder = false;
       if (!signal.aborted) setLoadingOlderMessages(false);
     }
-  }, [currentConversation, hasMoreMessages, nextCursor, loadingOlderMessages]);
+  }, [currentConversation?._id, hasMoreMessages, nextCursor]);
 
   /**
    * Gửi tin nhắn mới (hỗ trợ text và file đính kèm)
    */
-  const sendMessage = async ({ content, files = [] }) => {
-    if (!currentConversation) return { success: false, message: 'Chưa chọn cuộc trò chuyện' };
+  const sendMessage = async ({ content, files = [], clientMessageId }) => {
+    const request = messageRequestRef.current;
+    if (!request || request.conversationId !== currentConversation?._id || request.signal.aborted) {
+      return { success: false, message: 'Chưa chọn cuộc trò chuyện' };
+    }
 
     try {
       const formData = new FormData();
-      formData.append('conversationId', currentConversation._id);
+      formData.append('conversationId', request.conversationId);
+      if (clientMessageId) formData.append('clientMessageId', clientMessageId);
       if (content && content.trim()) {
         formData.append('content', content.trim());
       }
@@ -158,6 +275,7 @@ export const ChatProvider = ({ children }) => {
       }
 
       const res = await axiosClient.post('/api/message', formData, {
+        timeout: 60000,
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -167,18 +285,16 @@ export const ChatProvider = ({ children }) => {
 
       // CHỐNG TRÙNG MESSAGE: Cập nhật state tin nhắn ngay lập tức nếu chưa có trong danh sách
       if (sentMessage) {
-        setMessages((prev) => {
-          if (prev.some((m) => m._id === sentMessage._id)) {
-            return prev;
-          }
-          return [...prev, sentMessage];
-        });
+        if (request === messageRequestRef.current && !request.signal.aborted) {
+          setMessages((previous) => mergeMessages(previous, [sentMessage]));
+        }
 
         // Cập nhật lastMessage của conversation và đưa lên đầu danh sách
         setConversations((prev) => {
           const updated = prev.map((c) =>
-            c._id === currentConversation._id
-              ? { ...c, lastMessage: sentMessage, updatedAt: new Date().toISOString() }
+            c._id === request.conversationId &&
+              (!c.lastMessage || messageCursor(sentMessage) > messageCursor(c.lastMessage))
+              ? { ...c, lastMessage: sentMessage, updatedAt: sentMessage.createdAt }
               : c
           );
           return updated.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
@@ -334,19 +450,13 @@ export const ChatProvider = ({ children }) => {
 
       // 1. Nếu tin nhắn thuộc cuộc trò chuyện đang mở -> Thêm vào khung chat
       if (newMsg.conversation === currentConvId) {
-        setMessages((prevMessages) => {
-          // CHỐNG TRÙNG MESSAGE:
-          // Kiểm tra xem tin nhắn đã có trong danh sách hay chưa dựa vào _id
-          // Tránh trường hợp người gửi vừa gọi API thành công vừa nhận lại qua socket
-          const isDuplicate = prevMessages.some((m) => m._id === newMsg._id);
-          if (isDuplicate) {
-            return prevMessages; // Đã tồn tại, bỏ qua không chèn lại
-          }
-          return [...prevMessages, newMsg];
-        });
-
-        // Tự động đánh dấu đã đọc nếu đang mở cuộc hội thoại này
-        markConversationAsRead(currentConvId);
+        setMessages((previous) => mergeMessages(previous, [newMsg]));
+        const request = messageRequestRef.current;
+        if (request?.syncedConnection?.socket === socket &&
+            request.syncedConnection.id === socket.id && socket.connected) {
+          // Advance the cursor only through ordered API pages. Socket events can arrive out of database order.
+          markConversationAsRead(currentConvId);
+        }
       }
 
       // 2. Cập nhật danh sách conversations: cập nhật lastMessage và đẩy lên đầu
@@ -357,6 +467,7 @@ export const ChatProvider = ({ children }) => {
         if (found) {
           updatedList = prevList.map((c) => {
             if (c._id === newMsg.conversation) {
+              if (c.lastMessage && messageCursor(c.lastMessage) >= messageCursor(newMsg)) return c;
               const isCurrentOpen = c._id === currentConvId;
               const senderId = typeof newMsg.sender === 'object' ? newMsg.sender._id : newMsg.sender;
               const isFromMe = senderId === user?._id;

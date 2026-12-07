@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useRef } from 'react';
 import {
   Box,
   TextField,
@@ -6,48 +6,54 @@ import {
   Tooltip,
   Chip,
   CircularProgress,
+  Alert,
 } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import { useChat } from '../../context/ChatContext';
 
-const MessageInput = () => {
+const emptyDraft = { content: '', files: [], clientMessageId: null, error: '', sending: false };
+
+const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
   const { sendMessage } = useChat();
-  const [content, setContent] = useState('');
-  const [files, setFiles] = useState([]);
-  const [sending, setSending] = useState(false);
+  const { content, files, error: sendError, sending } = draft;
   const fileInputRef = useRef(null);
+  const sendingRef = useRef(false);
+
+  const editDraft = (changes) => {
+    updateDraft((previous = emptyDraft) => ({ ...previous, ...changes, clientMessageId: null, error: '' }));
+  };
 
   const handleFileChange = (e) => {
     if (e.target.files) {
       // Backend cho phép tối đa 5 file
       const selected = Array.from(e.target.files).slice(0, 5);
-      setFiles(selected);
+      editDraft({ files: selected });
+      e.target.value = '';
     }
   };
 
   const handleRemoveFile = (index) => {
-    setFiles((prev) => prev.filter((_, i) => i !== index));
+    editDraft({ files: files.filter((_, i) => i !== index) });
   };
 
   const handleSend = async (e) => {
     e?.preventDefault();
-    if ((!content.trim() && files.length === 0) || sending) return;
+    if ((!content.trim() && files.length === 0) || sending || sendingRef.current) return;
 
-    setSending(true);
+    const clientMessageId = draft.clientMessageId ?? globalThis.crypto.randomUUID();
+    const attempt = { ...draft, clientMessageId, error: '', sending: true };
+    sendingRef.current = true;
+    updateDraft(() => attempt);
     const result = await sendMessage({
       content: content.trim(),
       files,
+      clientMessageId,
     });
-    setSending(false);
-
-    if (result.success) {
-      setContent('');
-      setFiles([]);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    }
+    sendingRef.current = false;
+    updateDraft((previous) => previous === attempt
+      ? (result.success ? emptyDraft : { ...attempt, sending: false, error: result.message })
+      : previous);
   };
 
   const handleKeyDown = (e) => {
@@ -68,6 +74,7 @@ const MessageInput = () => {
         backgroundColor: '#ffffff',
       }}
     >
+      {sendError && <Alert severity="error" sx={{ mb: 1 }}>{sendError} Bạn có thể bấm gửi lại.</Alert>}
       {/* Preview các tệp đính kèm được chọn */}
       {files.length > 0 && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1 }}>
@@ -76,7 +83,7 @@ const MessageInput = () => {
               key={idx}
               label={file.name}
               size="small"
-              onDelete={() => handleRemoveFile(idx)}
+              onDelete={sending ? undefined : () => handleRemoveFile(idx)}
               variant="outlined"
               color="primary"
             />
@@ -111,7 +118,7 @@ const MessageInput = () => {
           size="small"
           placeholder="Nhập tin nhắn... (Nhấn Enter để gửi)"
           value={content}
-          onChange={(e) => setContent(e.target.value)}
+          onChange={(e) => editDraft({ content: e.target.value })}
           onKeyDown={handleKeyDown}
           disabled={sending}
           sx={{

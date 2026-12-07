@@ -1,12 +1,14 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
+import axiosClient from '../api/axiosClient';
 
 const SocketContext = createContext(null);
 
 export const SocketProvider = ({ children }) => {
   const { accessToken, user } = useAuth();
   const [socket, setSocket] = useState(null);
+  const [readyConnection, setReadyConnection] = useState(null);
   const [onlineUsers, setOnlineUsers] = useState([]); // Mảng các userId đang online
   const socketRef = useRef(null);
 
@@ -32,16 +34,17 @@ export const SocketProvider = ({ children }) => {
         token: `Bearer ${accessToken}`,
       },
       reconnection: true,
-      reconnectionAttempts: 5,
       reconnectionDelay: 2000,
     });
 
     socketRef.current = newSocket;
     setSocket(newSocket);
+    let reconnectTimer;
 
     // Xử lý sự kiện khi kết nối thành công
-    const handleConnect = () => {
+    const handleReady = () => {
       console.log('[Socket] Kết nối thành công! Socket ID:', newSocket.id);
+      setReadyConnection({ socket: newSocket, id: newSocket.id });
 
       // Hỏi server danh sách người dùng đang online (ack callback)
       newSocket.emit('user:online', (onlineList) => {
@@ -50,6 +53,13 @@ export const SocketProvider = ({ children }) => {
           setOnlineUsers(onlineList);
         }
       });
+    };
+
+    const handleDisconnect = (reason) => {
+      setReadyConnection((current) => current?.socket === newSocket ? null : current);
+      if (reason === 'io server disconnect') {
+        reconnectTimer = setTimeout(() => newSocket.connect(), 2000);
+      }
     };
 
     // Xử lý sự kiện cập nhật trạng thái online/offline của bạn bè
@@ -75,28 +85,41 @@ export const SocketProvider = ({ children }) => {
     };
 
     // Xử lý lỗi kết nối
-    const handleConnectError = (error) => {
+    const handleConnectError = async (error) => {
       console.error('[Socket] Lỗi kết nối Socket.IO:', error.message);
+      if (error.data?.code === 'ACCESS_TOKEN_EXPIRED' && socketRef.current === newSocket) {
+        try {
+          // API interceptor refreshes the access token and AuthContext recreates the socket.
+          await axiosClient.get('/api/auth/test_auth');
+        } catch (refreshError) {
+          console.warn('[Socket] Không thể làm mới phiên:', refreshError.message);
+        }
+      }
     };
 
     // Đăng ký các event listener
-    newSocket.on('connect', handleConnect);
+    newSocket.on('chat:ready', handleReady);
+    newSocket.on('disconnect', handleDisconnect);
     newSocket.on('user:status', handleUserStatus);
     newSocket.on('connect_error', handleConnectError);
 
     // QUAN TRỌNG: Luôn cleanup listener và ngắt socket khi unmount hoặc token thay đổi
     return () => {
       console.log('[Socket] Cleanup: gỡ bỏ listeners và ngắt kết nối socket');
-      newSocket.off('connect', handleConnect);
+      newSocket.off('chat:ready', handleReady);
+      newSocket.off('disconnect', handleDisconnect);
       newSocket.off('user:status', handleUserStatus);
       newSocket.off('connect_error', handleConnectError);
+      clearTimeout(reconnectTimer);
       newSocket.disconnect();
+      handleDisconnect();
       socketRef.current = null;
     };
   }, [accessToken, user]);
 
   const value = {
     socket,
+    readyConnection,
     onlineUsers,
   };
 
