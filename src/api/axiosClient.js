@@ -1,10 +1,10 @@
 import axios from 'axios';
 
-// Lấy URL của backend API từ biến môi trường Vite
-const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+// Bản deploy phục vụ API trên cùng origin với frontend.
+export const apiOrigin = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000' : '');
 
 const axiosClient = axios.create({
-  baseURL,
+  baseURL: apiOrigin,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -86,7 +86,7 @@ axiosClient.interceptors.response.use(
 
       try {
         // Gọi API backend cấp phát access token mới (refreshToken tự gửi qua HttpOnly cookie)
-        const res = await axios.post(`${baseURL}/api/auth/refresh`, {}, { withCredentials: true });
+        const res = await axios.post('/api/auth/refresh', {}, { baseURL: apiOrigin, withCredentials: true });
 
         const { accessToken: newAccessToken } = res.data;
 

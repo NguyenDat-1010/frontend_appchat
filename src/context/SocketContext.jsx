@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
-import axiosClient from '../api/axiosClient';
+import axiosClient, { apiOrigin } from '../api/axiosClient';
 
 const SocketContext = createContext(null);
 
@@ -25,7 +25,7 @@ export const SocketProvider = ({ children }) => {
       return;
     }
 
-    const socketUrl = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+    const socketUrl = apiOrigin || window.location.origin;
     console.log('[Socket] Đang khởi tạo kết nối tới:', socketUrl);
 
     // Gửi token qua handshake auth để middleware authSocket phía backend xác thực

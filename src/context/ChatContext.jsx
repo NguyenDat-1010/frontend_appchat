@@ -21,7 +21,7 @@ const mergeMessages = (previous, incoming) => {
 };
 
 export const ChatProvider = ({ children }) => {
-  const { user } = useAuth();
+  const { user, loading: loadingAuth } = useAuth();
   const { socket, readyConnection } = useSocket();
 
   const [conversations, setConversations] = useState([]);
@@ -46,7 +46,7 @@ export const ChatProvider = ({ children }) => {
    */
   const conversationRequestRef = useRef(null);
   const fetchConversations = useCallback(async () => {
-    if (!user) return;
+    if (loadingAuth || !user) return;
     conversationRequestRef.current?.abort();
     const request = new AbortController();
     conversationRequestRef.current = request;
@@ -61,7 +61,7 @@ export const ChatProvider = ({ children }) => {
     } finally {
       if (!request.signal.aborted) setLoadingConversations(false);
     }
-  }, [user]);
+  }, [loadingAuth, user]);
 
   useEffect(() => {
     fetchConversations();
