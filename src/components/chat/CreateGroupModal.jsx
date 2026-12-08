@@ -141,6 +141,7 @@ const CreateGroupModal = ({ open, onClose }) => {
                 avatar={<Avatar src={u.avatar}>{u.username?.charAt(0)}</Avatar>}
                 color="primary"
                 variant="outlined"
+                sx={{ maxWidth: '100%' }}
               />
             ))}
           </Box>
@@ -186,7 +187,7 @@ const CreateGroupModal = ({ open, onClose }) => {
                 <ListItemText
                   primary={u.username}
                   secondary={
-                    <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 0.5 }}>
                       <Typography variant="caption" color="text.secondary">
                         {u.email}
                       </Typography>

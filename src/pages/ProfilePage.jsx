@@ -146,11 +146,12 @@ const ProfilePage = () => {
   const currentAvatarSrc = previewUrl || user?.avatar || '';
 
   return (
-    <Box sx={{ minHeight: '100vh', backgroundColor: '#f0f2f5', py: 4 }}>
+    <Box sx={{ minHeight: '100vh', backgroundColor: '#f0f2f5', py: { xs: 2, sm: 4 } }}>
       <Container maxWidth="sm">
         {/* Nút quay lại */}
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
           <IconButton
+            aria-label="Quay lại trang chat"
             onClick={() => navigate('/')}
             sx={{ mr: 1.5, backgroundColor: '#ffffff', boxShadow: 1, '&:hover': { backgroundColor: '#f5f5f5' } }}
           >
@@ -177,13 +178,14 @@ const ProfilePage = () => {
           {/* Banner màu nền trên đầu card */}
           <Box sx={{ height: 110, backgroundColor: '#1976d2', position: 'relative' }} />
 
-          <CardContent sx={{ p: 4, pt: 0, position: 'relative' }}>
+          <CardContent sx={{ p: { xs: 2, sm: 4 }, pt: 0, position: 'relative', overflowWrap: 'anywhere' }}>
             {/* Khu vực Avatar với nút bấm đổi ảnh */}
             <Box
               sx={{
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
+                textAlign: 'center',
                 mt: -7,
                 mb: 3,
               }}
@@ -243,7 +245,7 @@ const ProfilePage = () => {
 
               {/* Nút lưu/hủy khi vừa chọn ảnh mới */}
               {selectedFile && (
-                <Stack direction="row" spacing={1.5} sx={{ mt: 2.5 }}>
+                <Stack direction="row" useFlexGap flexWrap="wrap" justifyContent="center" spacing={1.5} sx={{ mt: 2.5 }}>
                   <Button
                     variant="outlined"
                     color="inherit"
@@ -298,6 +300,7 @@ const ProfilePage = () => {
                     justifyContent: 'center',
                     width: 42,
                     height: 42,
+                    flexShrink: 0,
                     borderRadius: 2,
                     bgcolor: '#e3f2fd',
                     color: '#1976d2',
@@ -337,6 +340,7 @@ const ProfilePage = () => {
                     justifyContent: 'center',
                     width: 42,
                     height: 42,
+                    flexShrink: 0,
                     borderRadius: 2,
                     bgcolor: '#e3f2fd',
                     color: '#1976d2',
@@ -377,6 +381,7 @@ const ProfilePage = () => {
                       justifyContent: 'center',
                       width: 42,
                       height: 42,
+                      flexShrink: 0,
                       borderRadius: 2,
                       bgcolor: '#e3f2fd',
                       color: '#1976d2',

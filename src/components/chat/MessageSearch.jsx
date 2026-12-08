@@ -66,7 +66,14 @@ const MessageSearch = ({ conversationId, open, onSelect }) => {
   return (
     <Box
       hidden={!open}
-      sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.paper' }}
+      sx={{
+        p: 1.5,
+        maxHeight: { xs: '55%', md: 'none' },
+        overflowY: 'auto',
+        borderBottom: 1,
+        borderColor: 'divider',
+        bgcolor: 'background.paper',
+      }}
     >
       <TextField
         label="Tìm trong hội thoại"
@@ -87,8 +94,8 @@ const MessageSearch = ({ conversationId, open, onSelect }) => {
           {page.messages.map((message) => (
             <ListItemButton key={message._id} onClick={() => onSelect(message._id)} sx={{ display: 'block' }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
-                <Typography variant="subtitle2">{message.sender?.username || 'Người dùng'}</Typography>
-                <Typography component="time" dateTime={message.createdAt} variant="caption" color="text.secondary">
+                <Typography variant="subtitle2" noWrap>{message.sender?.username || 'Người dùng'}</Typography>
+                <Typography component="time" dateTime={message.createdAt} variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
                   {formatTime(message.createdAt)}
                 </Typography>
               </Box>

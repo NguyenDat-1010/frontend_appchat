@@ -17,7 +17,7 @@ const MessageItem = ({ message, isOwn, isGroup }) => {
         flexDirection: isOwn ? 'row-reverse' : 'row',
         alignItems: 'flex-end',
         mb: 2,
-        px: 2,
+        px: { xs: 0, md: 2 },
       }}
     >
       {/* Avatar người gửi (chỉ hiển thị khi không phải tin của mình) */}
@@ -25,7 +25,7 @@ const MessageItem = ({ message, isOwn, isGroup }) => {
         <Avatar
           src={senderAvatar}
           alt={senderName}
-          sx={{ width: 32, height: 32, mr: 1, mb: 0.5 }}
+          sx={{ width: 32, height: 32, mr: 1, mb: 0.5, flexShrink: 0 }}
         >
           {senderName.charAt(0).toUpperCase()}
         </Avatar>
@@ -33,7 +33,8 @@ const MessageItem = ({ message, isOwn, isGroup }) => {
 
       <Box
         sx={{
-          maxWidth: '65%',
+          maxWidth: { xs: isOwn ? '88%' : 'calc(100% - 40px)', md: '65%' },
+          minWidth: 0,
           display: 'flex',
           flexDirection: 'column',
           alignItems: isOwn ? 'flex-end' : 'flex-start',
@@ -41,7 +42,7 @@ const MessageItem = ({ message, isOwn, isGroup }) => {
       >
         {/* Tên người gửi nếu là nhóm và là tin nhắn của người khác */}
         {isGroup && !isOwn && (
-          <Typography variant="caption" color="text.secondary" sx={{ ml: 1, mb: 0.3, fontWeight: 500 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ ml: 1, mb: 0.3, fontWeight: 500, overflowWrap: 'anywhere' }}>
             {senderName}
           </Typography>
         )}
@@ -49,11 +50,12 @@ const MessageItem = ({ message, isOwn, isGroup }) => {
         <Paper
           elevation={1}
           sx={{
-            p: 1.5,
+            p: { xs: 1.25, md: 1.5 },
+            maxWidth: '100%',
             borderRadius: isOwn ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
             backgroundColor: isOwn ? '#1976d2' : '#ffffff',
             color: isOwn ? '#ffffff' : 'text.primary',
-            wordBreak: 'break-word',
+            overflowWrap: 'anywhere',
           }}
         >
           {/* Nội dung văn bản */}
@@ -115,8 +117,8 @@ const MessageItem = ({ message, isOwn, isGroup }) => {
                       textDecoration: 'none',
                     }}
                   >
-                    <InsertDriveFileIcon fontSize="small" />
-                    <Typography variant="body2" noWrap sx={{ maxWidth: 180 }}>
+                    <InsertDriveFileIcon fontSize="small" sx={{ flexShrink: 0 }} />
+                    <Typography variant="body2" noWrap sx={{ minWidth: 0, maxWidth: 180 }}>
                       {att.fileName || 'Tải tệp tin'}
                     </Typography>
                   </Box>

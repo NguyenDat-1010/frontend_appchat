@@ -247,11 +247,11 @@ const GroupSettingsPage = () => {
   }
 
   return (
-    <Box sx={{ minHeight: '100vh', backgroundColor: '#f0f2f5', py: 4 }}>
+    <Box sx={{ minHeight: '100vh', backgroundColor: '#f0f2f5', py: { xs: 2, sm: 4 } }}>
       <Container maxWidth="md">
         {/* Header với nút quay lại */}
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
-          <IconButton onClick={() => navigate('/')} sx={{ mr: 1, backgroundColor: '#ffffff' }}>
+          <IconButton aria-label="Quay lại trang chat" onClick={() => navigate('/')} sx={{ mr: 1, backgroundColor: '#ffffff' }}>
             <ArrowBackIcon />
           </IconButton>
           <Typography variant="h5" fontWeight="bold">
@@ -273,7 +273,7 @@ const GroupSettingsPage = () => {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           {/* Card 1: Chỉnh sửa Avatar và Tên nhóm */}
           <Card sx={{ borderRadius: 2, boxShadow: 2 }}>
-            <CardContent sx={{ p: 3 }}>
+            <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
               <Typography variant="h6" fontWeight="bold" gutterBottom>
                 Thông tin chung
               </Typography>
@@ -316,8 +316,15 @@ const GroupSettingsPage = () => {
 
           {/* Card 2: Danh sách thành viên */}
           <Card sx={{ borderRadius: 2, boxShadow: 2 }}>
-            <CardContent sx={{ p: 3 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+            <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+              <Box sx={{
+                display: 'flex',
+                flexDirection: { xs: 'column', sm: 'row' },
+                alignItems: { xs: 'flex-start', sm: 'center' },
+                justifyContent: 'space-between',
+                gap: 1.5,
+                mb: 2,
+              }}>
                 <Box>
                   <Typography variant="h6" fontWeight="bold">
                     Thành viên nhóm ({conversation?.participants?.length || 0})
@@ -368,8 +375,9 @@ const GroupSettingsPage = () => {
                       </ListItemAvatar>
 
                       <ListItemText
+                        sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
                         primary={
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
                             <Typography variant="subtitle2" fontWeight="bold">
                               {mName} {isSelf && '(Bạn)'}
                             </Typography>
@@ -386,7 +394,7 @@ const GroupSettingsPage = () => {
                           </Box>
                         }
                         secondary={
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1 }}>
                             <Typography variant="caption" color="text.secondary">
                               {mEmail}
                             </Typography>

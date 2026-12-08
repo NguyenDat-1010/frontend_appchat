@@ -107,7 +107,7 @@ const MessageList = () => {
         backgroundColor: '#f8f9fa',
       }}
     >
-      <Box ref={contentRef} sx={{ flex: '1 0 auto', p: 2, display: 'flex', flexDirection: 'column' }}>
+      <Box ref={contentRef} sx={{ flex: '1 0 auto', p: { xs: 1, md: 2 }, display: 'flex', flexDirection: 'column' }}>
         {/* Vòng quay Loading tự động hiển thị khi đang nạp tin nhắn cũ ở đỉnh */}
         {loadingOlderMessages && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 1.5 }}>

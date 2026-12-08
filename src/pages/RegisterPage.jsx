@@ -70,6 +70,7 @@ const RegisterPage = () => {
       sx={{
         display: 'flex',
         minHeight: '100vh',
+        '@supports (height: 100dvh)': { minHeight: '100dvh' },
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#f0f2f5',
@@ -77,7 +78,7 @@ const RegisterPage = () => {
       }}
     >
       <Card sx={{ maxWidth: 440, width: '100%', boxShadow: 4, borderRadius: 2 }}>
-        <CardContent sx={{ p: 4 }}>
+        <CardContent sx={{ p: { xs: 2, sm: 4 } }}>
           <Typography variant="h5" component="h1" fontWeight="bold" align="center" gutterBottom>
             Đăng Ký Tài Khoản
           </Typography>

@@ -22,7 +22,7 @@ const ConversationList = () => {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
       {/* Ô tìm kiếm nhanh trong danh sách hội thoại */}
-      <Box sx={{ p: 1.5, borderBottom: '1px solid #e0e0e0' }}>
+      <Box sx={{ p: 1.5, flexShrink: 0, borderBottom: '1px solid #e0e0e0' }}>
         <TextField
           fullWidth
           size="small"
@@ -40,7 +40,7 @@ const ConversationList = () => {
       </Box>
 
       {/* Danh sách các cuộc trò chuyện */}
-      <Box sx={{ flex: 1, overflowY: 'auto' }}>
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehaviorY: 'contain' }}>
         {loadingConversations ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             <CircularProgress size={30} />

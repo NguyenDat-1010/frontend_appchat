@@ -49,11 +49,11 @@ const GroupAvatarPicker = ({ file, currentAvatar, onChange, disabled }) => {
   };
 
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, sm: 2 }, mb: 2 }}>
       <Avatar
         src={(file && preview) || currentAvatar}
         alt={file ? 'Ảnh đại diện xem trước' : 'Ảnh đại diện nhóm'}
-        sx={{ width: 72, height: 72, bgcolor: 'primary.main' }}
+        sx={{ width: { xs: 56, sm: 72 }, height: { xs: 56, sm: 72 }, flexShrink: 0, bgcolor: 'primary.main' }}
       >
         <GroupIcon fontSize="large" />
       </Avatar>

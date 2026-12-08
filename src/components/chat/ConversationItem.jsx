@@ -54,29 +54,30 @@ const ConversationItem = ({ conversation, isSelected, onClick, currentUserId, on
       </ListItemAvatar>
 
       <ListItemText
+        sx={{ minWidth: 0 }}
         primary={
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1 }}>
             <Typography
               variant="subtitle2"
               noWrap
-              sx={{ fontWeight: unreadCount > 0 ? 700 : 500, maxWidth: '140px' }}
+              sx={{ fontWeight: unreadCount > 0 ? 700 : 500, minWidth: 0 }}
             >
               {name}
             </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.75rem' }}>
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.75rem', flexShrink: 0 }}>
               {lastTime}
             </Typography>
           </Box>
         }
         secondary={
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.5 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.5, pr: unreadCount > 0 ? 1.5 : 0 }}>
             <Typography
               variant="body2"
               noWrap
               sx={{
                 color: unreadCount > 0 ? 'text.primary' : 'text.secondary',
                 fontWeight: unreadCount > 0 ? 600 : 400,
-                maxWidth: '160px',
+                minWidth: 0,
                 fontSize: '0.825rem',
               }}
             >
@@ -86,7 +87,7 @@ const ConversationItem = ({ conversation, isSelected, onClick, currentUserId, on
               <Badge
                 badgeContent={unreadCount}
                 color="error"
-                sx={{ ml: 1, '& .MuiBadge-badge': { fontSize: '0.7rem', height: 18, minWidth: 18 } }}
+                sx={{ ml: 2, flexShrink: 0, '& .MuiBadge-badge': { fontSize: '0.7rem', height: 18, minWidth: 18 } }}
               />
             )}
           </Box>

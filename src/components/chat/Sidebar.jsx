@@ -22,7 +22,7 @@ import OnlineBadge from '../common/OnlineBadge';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 
-const Sidebar = () => {
+const Sidebar = ({ hiddenOnMobile }) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { socket } = useSocket();
@@ -46,18 +46,20 @@ const Sidebar = () => {
   return (
     <Box
       sx={{
-        width: 340,
+        width: { xs: '100%', md: 340 },
+        flexShrink: 0,
         height: '100%',
-        display: 'flex',
+        display: { xs: hiddenOnMobile ? 'none' : 'flex', md: 'flex' },
         flexDirection: 'column',
-        borderRight: '1px solid #e0e0e0',
+        borderRight: { xs: 0, md: '1px solid #e0e0e0' },
         backgroundColor: '#ffffff',
       }}
     >
       {/* Header Sidebar: Profile User và các nút hành động */}
       <Box
         sx={{
-          p: 1.5,
+          p: { xs: 1, md: 1.5 },
+          flexShrink: 0,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -70,7 +72,8 @@ const Sidebar = () => {
           sx={{
             display: 'flex',
             alignItems: 'center',
-            gap: 1.5,
+            gap: { xs: 1, md: 1.5 },
+            minWidth: 0,
             overflow: 'hidden',
             cursor: 'pointer',
             p: 0.5,
@@ -94,7 +97,12 @@ const Sidebar = () => {
           </Box>
         </Box>
 
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+        <Box sx={{
+          display: 'flex',
+          alignItems: 'center',
+          flexShrink: 0,
+          '& > .MuiIconButton-root': { minWidth: { xs: 44, md: 'auto' }, minHeight: { xs: 44, md: 'auto' } },
+        }}>
           <Tooltip title="Nhắn tin 1-1 mới">
             <IconButton size="small" onClick={() => setOpenDirectModal(true)} color="primary">
               <AddCommentIcon fontSize="small" />
@@ -107,7 +115,7 @@ const Sidebar = () => {
             </IconButton>
           </Tooltip>
 
-          <IconButton size="small" onClick={handleOpenMenu}>
+          <IconButton size="small" aria-label="Tùy chọn tài khoản" onClick={handleOpenMenu}>
             <MoreVertIcon fontSize="small" />
           </IconButton>
 
@@ -140,7 +148,7 @@ const Sidebar = () => {
       </Box>
 
       {/* Danh sách hội thoại */}
-      <Box sx={{ flex: 1, overflow: 'hidden' }}>
+      <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <ConversationList />
       </Box>
 

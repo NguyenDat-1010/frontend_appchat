@@ -7,6 +7,7 @@ import {
   Chip,
   CircularProgress,
   Alert,
+  useMediaQuery,
 } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
@@ -16,6 +17,7 @@ const emptyDraft = { content: '', files: [], clientMessageId: null, error: '', s
 
 const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
   const { sendMessage } = useChat();
+  const isMobileLayout = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const { content, files, error: sendError, sending } = draft;
   const fileInputRef = useRef(null);
   const sendingRef = useRef(false);
@@ -58,7 +60,7 @@ const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
 
   const handleKeyDown = (e) => {
     // Nhấn Enter để gửi, Shift + Enter để xuống dòng
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (!isMobileLayout && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSend();
     }
@@ -69,7 +71,9 @@ const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
       component="form"
       onSubmit={handleSend}
       sx={{
-        p: 1.5,
+        p: { xs: 1, md: 1.5 },
+        flexShrink: 0,
+        overflowWrap: 'anywhere',
         borderTop: '1px solid #e0e0e0',
         backgroundColor: '#ffffff',
       }}
@@ -86,12 +90,18 @@ const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
               onDelete={sending ? undefined : () => handleRemoveFile(idx)}
               variant="outlined"
               color="primary"
+              sx={{ maxWidth: '100%' }}
             />
           ))}
         </Box>
       )}
 
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <Box sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: { xs: 0.5, md: 1 },
+        '& > .MuiIconButton-root': { minWidth: { xs: 44, md: 'auto' }, minHeight: { xs: 44, md: 'auto' } },
+      }}>
         <input
           type="file"
           ref={fileInputRef}
@@ -104,6 +114,7 @@ const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
           <IconButton
             size="small"
             color="primary"
+            aria-label="Đính kèm tệp"
             onClick={() => fileInputRef.current?.click()}
             disabled={sending}
           >
@@ -116,12 +127,14 @@ const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
           multiline
           maxRows={4}
           size="small"
-          placeholder="Nhập tin nhắn... (Nhấn Enter để gửi)"
+          placeholder={isMobileLayout ? 'Nhập tin nhắn…' : 'Nhập tin nhắn... (Nhấn Enter để gửi)'}
+          inputProps={{ 'aria-label': 'Nội dung tin nhắn' }}
           value={content}
           onChange={(e) => editDraft({ content: e.target.value })}
           onKeyDown={handleKeyDown}
           disabled={sending}
           sx={{
+            minWidth: 0,
             '& .MuiOutlinedInput-root': {
               borderRadius: 3,
             },
@@ -131,6 +144,7 @@ const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
         <IconButton
           color="primary"
           type="submit"
+          aria-label="Gửi tin nhắn"
           disabled={(!content.trim() && files.length === 0) || sending}
         >
           {sending ? <CircularProgress size={24} /> : <SendIcon />}

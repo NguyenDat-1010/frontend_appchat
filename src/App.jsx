@@ -27,6 +27,33 @@ const theme = createTheme({
       'sans-serif',
     ].join(','),
   },
+  components: {
+    MuiInputBase: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          [theme.breakpoints.down('md')]: { fontSize: '1rem' },
+        }),
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: ({ theme }) => ({
+          [theme.breakpoints.down('sm')]: {
+            margin: theme.spacing(1.5),
+            maxHeight: `calc(100% - ${theme.spacing(3)})`,
+            '&.MuiDialog-paperFullWidth': { width: `calc(100% - ${theme.spacing(3)})` },
+          },
+        }),
+      },
+    },
+    MuiDialogContent: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          [theme.breakpoints.down('sm')]: { paddingInline: theme.spacing(2), overflowWrap: 'anywhere' },
+        }),
+      },
+    },
+  },
 });
 
 function App() {

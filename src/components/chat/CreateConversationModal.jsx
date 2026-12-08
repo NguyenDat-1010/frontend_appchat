@@ -119,7 +119,7 @@ const CreateConversationModal = ({ open, onClose }) => {
                 <ListItemText
                   primary={u.username}
                   secondary={
-                    <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 0.5 }}>
                       <Typography variant="caption" color="text.secondary">
                         {u.email}
                       </Typography>
