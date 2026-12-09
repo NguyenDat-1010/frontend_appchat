@@ -26,6 +26,7 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import { useAuth } from '../context/AuthContext';
 import axiosClient from '../api/axiosClient';
 import { formatTime } from '../utils/formatters';
+import PushSettings from '../components/common/PushSettings';
 
 const ProfilePage = () => {
   const navigate = useNavigate();
@@ -400,6 +401,8 @@ const ProfilePage = () => {
                 </Box>
               )}
             </Stack>
+
+            <PushSettings key={user?._id} userId={user?._id} />
 
             {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
               <Box sx={{ mt: 3 }}>

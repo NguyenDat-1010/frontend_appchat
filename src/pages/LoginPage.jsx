@@ -12,11 +12,14 @@ import {
   Link as MuiLink,
 } from '@mui/material';
 import { GoogleLogin } from '@react-oauth/google';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { pushConversationId } from '../utils/pushNotifications';
 
 const LoginPage = () => {
   const navigate = useNavigate();
+  const conversationId = pushConversationId(useLocation().search);
+  const destination = conversationId ? `/?conversation=${conversationId}` : '/';
   const { login, loginWithGoogle, user } = useAuth();
   const hasGoogleClientId = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
@@ -28,9 +31,9 @@ const LoginPage = () => {
   // Nếu đã đăng nhập, tự chuyển về trang chat
   React.useEffect(() => {
     if (user) {
-      navigate('/', { replace: true });
+      navigate(destination, { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, navigate, destination]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -46,7 +49,7 @@ const LoginPage = () => {
     setSubmitting(false);
 
     if (result.success) {
-      navigate('/', { replace: true });
+      navigate(destination, { replace: true });
     } else {
       setError(result.message);
     }
@@ -127,7 +130,7 @@ const LoginPage = () => {
                       const result = await loginWithGoogle(credentialResponse.credential);
                       setSubmitting(false);
                       if (result.success) {
-                        navigate('/', { replace: true });
+                        navigate(destination, { replace: true });
                       } else {
                         setError(result.message);
                       }

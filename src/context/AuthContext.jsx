@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axiosClient, { setMemoryAccessToken, setOnTokenRefreshed } from '../api/axiosClient';
+import { disablePush } from '../utils/pushNotifications';
 
 const AuthContext = createContext(null);
 
@@ -136,6 +137,7 @@ export const AuthProvider = ({ children }) => {
    */
   const logout = async () => {
     try {
+      await disablePush(user?._id).catch(() => console.warn('Không thể hủy đăng ký thông báo trên máy chủ.'));
       await axiosClient.post('/api/auth/logout');
     } catch (err) {
       console.warn('Lỗi gọi API logout:', err);

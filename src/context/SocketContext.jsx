@@ -62,6 +62,15 @@ export const SocketProvider = ({ children }) => {
       }
     };
 
+    const handlePageHide = () => {
+      clearTimeout(reconnectTimer);
+      newSocket.disconnect();
+    };
+
+    const handlePageShow = (event) => {
+      if (event.persisted) newSocket.connect();
+    };
+
     // Xử lý sự kiện cập nhật trạng thái online/offline của bạn bè
     const handleUserStatus = (data) => {
       // data format: { userId, status, lastSeen }
@@ -102,6 +111,8 @@ export const SocketProvider = ({ children }) => {
     newSocket.on('disconnect', handleDisconnect);
     newSocket.on('user:status', handleUserStatus);
     newSocket.on('connect_error', handleConnectError);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
 
     // QUAN TRỌNG: Luôn cleanup listener và ngắt socket khi unmount hoặc token thay đổi
     return () => {
@@ -110,6 +121,8 @@ export const SocketProvider = ({ children }) => {
       newSocket.off('disconnect', handleDisconnect);
       newSocket.off('user:status', handleUserStatus);
       newSocket.off('connect_error', handleConnectError);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
       clearTimeout(reconnectTimer);
       newSocket.disconnect();
       handleDisconnect();

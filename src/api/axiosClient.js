@@ -105,7 +105,9 @@ axiosClient.interceptors.response.use(
         processQueue(refreshError, null);
         setMemoryAccessToken(null);
         localStorage.removeItem('user');
-        window.location.href = '/login';
+        const { pathname, search } = window.location;
+        const conversation = pathname === '/' ? new URLSearchParams(search).get('conversation') : null;
+        window.location.href = /^[a-f0-9]{24}$/i.test(conversation) ? `/login?conversation=${conversation}` : '/login';
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

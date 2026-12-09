@@ -28,6 +28,7 @@ export const ChatProvider = ({ children }) => {
   const [currentConversation, setCurrentConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [loadingConversations, setLoadingConversations] = useState(false);
+  const [conversationsLoaded, setConversationsLoaded] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -55,7 +56,10 @@ export const ChatProvider = ({ children }) => {
       const res = await axiosClient.get('/api/conversation', { signal: request.signal });
       // Dữ liệu trả về từ backend: { message: "...", data: [...] }
       const list = res.data?.data || [];
-      if (!request.signal.aborted) setConversations(list);
+      if (!request.signal.aborted) {
+        setConversations(list);
+        setConversationsLoaded(true);
+      }
     } catch (error) {
       if (!request.signal.aborted) console.error('Lỗi khi tải danh sách hội thoại:', error);
     } finally {
@@ -144,6 +148,7 @@ export const ChatProvider = ({ children }) => {
     if (!user) {
       selectConversation(null);
       setConversations([]);
+      setConversationsLoaded(false);
     }
     return () => messageRequestRef.current?.abort();
   }, [user?._id, selectConversation]);
@@ -595,6 +600,7 @@ export const ChatProvider = ({ children }) => {
   }, [socket, user, markConversationAsRead, fetchConversations, selectConversation]);
 
   const value = {
+    conversationsLoaded,
     conversations,
     currentConversation,
     messages,

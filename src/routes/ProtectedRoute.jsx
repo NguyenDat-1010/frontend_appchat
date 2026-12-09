@@ -1,13 +1,15 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { CircularProgress, Box } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
+import { pushConversationId } from '../utils/pushNotifications';
 
 /**
  * Component bảo vệ các route yêu cầu đăng nhập
  */
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
+  const location = useLocation();
 
   // Đang kiểm tra phiên đăng nhập từ token
   if (loading) {
@@ -27,7 +29,8 @@ const ProtectedRoute = ({ children }) => {
 
   // Nếu chưa đăng nhập, chuyển hướng sang trang đăng nhập
   if (!user) {
-    return <Navigate to="/login" replace />;
+    const conversationId = location.pathname === '/' ? pushConversationId(location.search) : null;
+    return <Navigate to={conversationId ? `/login?conversation=${conversationId}` : '/login'} replace />;
   }
 
   return children;
