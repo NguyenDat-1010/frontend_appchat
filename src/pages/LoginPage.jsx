@@ -14,11 +14,13 @@ import {
 import { GoogleLogin } from '@react-oauth/google';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTurnstile } from '../components/Turnstile';
 import { pushConversationId } from '../utils/pushNotifications';
 
 const LoginPage = () => {
   const navigate = useNavigate();
-  const conversationId = pushConversationId(useLocation().search);
+  const { search, state } = useLocation();
+  const conversationId = pushConversationId(search);
   const destination = conversationId ? `/?conversation=${conversationId}` : '/';
   const { login, loginWithGoogle, user } = useAuth();
   const hasGoogleClientId = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
@@ -27,6 +29,7 @@ const LoginPage = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const turnstile = useTurnstile('login');
 
   // Nếu đã đăng nhập, tự chuyển về trang chat
   React.useEffect(() => {
@@ -37,6 +40,7 @@ const LoginPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting || !turnstile.token) return;
     setError('');
 
     if (!email.trim() || !password) {
@@ -45,12 +49,13 @@ const LoginPage = () => {
     }
 
     setSubmitting(true);
-    const result = await login(email.trim(), password);
+    const result = await login(email.trim(), password, turnstile.token);
     setSubmitting(false);
 
     if (result.success) {
       navigate(destination, { replace: true });
     } else {
+      turnstile.reset();
       setError(result.message);
     }
   };
@@ -82,6 +87,12 @@ const LoginPage = () => {
             </Alert>
           )}
 
+          {(state?.registrationVerified || state?.registrationComplete) && (
+            <Alert severity="success" sx={{ mb: 2 }}>
+              {state.registrationVerified ? 'Email đã được xác minh.' : 'Đăng ký thành công.'} Bạn có thể đăng nhập.
+            </Alert>
+          )}
+
           <Box component="form" onSubmit={handleSubmit} noValidate>
             <TextField
               margin="normal"
@@ -108,12 +119,13 @@ const LoginPage = () => {
               onChange={(e) => setPassword(e.target.value)}
             />
 
+            {turnstile.widget}
             <Button
               type="submit"
               fullWidth
               variant="contained"
               size="large"
-              disabled={submitting}
+              disabled={submitting || !turnstile.token}
               sx={{ mt: 3, mb: 2, py: 1.2 }}
             >
               {submitting ? <CircularProgress size={24} color="inherit" /> : 'Đăng Nhập'}

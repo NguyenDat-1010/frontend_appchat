@@ -90,9 +90,9 @@ export const AuthProvider = ({ children }) => {
   /**
    * Đăng nhập
    */
-  const login = async (email, password) => {
+  const login = async (email, password, turnstileToken) => {
     try {
-      const response = await axiosClient.post('/api/auth/login', { email, password });
+      const response = await axiosClient.post('/api/auth/login', { email, password, turnstileToken });
       await completeAuthSession(response.data.accessToken);
       return { success: true };
     } catch (error) {
@@ -118,12 +118,13 @@ export const AuthProvider = ({ children }) => {
   /**
    * Đăng ký tài khoản mới
    */
-  const register = async (username, email, password) => {
+  const register = async (username, email, password, turnstileToken) => {
     try {
       const response = await axiosClient.post('/api/auth/register', {
         username,
         email,
         password,
+        turnstileToken,
       });
       return { success: true, data: response.data };
     } catch (error) {

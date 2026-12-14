@@ -66,7 +66,8 @@ axiosClient.interceptors.response.use(
     // Lỗi ID token Google cần hiển thị trực tiếp, kể cả khi người dùng đã đăng nhập.
     if (error.response?.status === 401 &&
         error.response.data?.code !== 'GOOGLE_CREDENTIAL_REJECTED' &&
-        originalRequest && !originalRequest._retry && !originalRequest.url?.includes('/api/auth/refresh')) {
+        originalRequest && !originalRequest._retry &&
+        !['/api/auth/refresh', '/api/auth/login', '/api/auth/register', '/api/auth/register/resend'].includes(originalRequest.url)) {
       if (isRefreshing) {
         // Đưa request vào hàng đợi chờ refresh token hoàn tất
         return new Promise((resolve, reject) => {
