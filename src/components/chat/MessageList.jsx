@@ -4,7 +4,7 @@ import MessageItem from './MessageItem';
 import { useChat } from '../../context/ChatContext';
 import { useAuth } from '../../context/AuthContext';
 
-const MessageList = () => {
+const MessageList = ({ children }) => {
   const {
     messages,
     loadingMessages,
@@ -147,7 +147,7 @@ const MessageList = () => {
             />
           );
         })}
-
+        {children}
       </Box>
     </Box>
   );

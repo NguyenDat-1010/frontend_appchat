@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   Box,
   TextField,
@@ -12,15 +12,47 @@ import {
 import SendIcon from '@mui/icons-material/Send';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import { useChat } from '../../context/ChatContext';
+import { useSocket } from '../../context/SocketContext';
 
 const emptyDraft = { content: '', files: [], clientMessageId: null, error: '', sending: false };
 
 const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
-  const { sendMessage } = useChat();
+  const { sendMessage, currentConversation } = useChat();
+  const conversationId = currentConversation._id;
+  const { readyConnection } = useSocket();
   const isMobileLayout = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const { content, files, error: sendError, sending } = draft;
   const fileInputRef = useRef(null);
   const sendingRef = useRef(false);
+  const typingTimer = useRef(null);
+  const lastTyping = useRef(0);
+
+  const stopTyping = useCallback(() => {
+    if (!typingTimer.current) return;
+    clearTimeout(typingTimer.current);
+    typingTimer.current = null;
+    const socket = readyConnection?.socket;
+    if (socket?.connected && socket.id === readyConnection.id) {
+      socket.emit('message:typing', { conversationId, isTyping: false });
+    }
+  }, [conversationId, readyConnection]);
+
+  useEffect(() => stopTyping, [stopTyping]);
+
+  const handleChange = (event) => {
+    const content = event.target.value;
+    editDraft({ content });
+    if (!content.trim()) return stopTyping();
+    const socket = readyConnection?.socket;
+    if (!socket?.connected || socket.id !== readyConnection.id) return;
+    const now = Date.now();
+    if (!typingTimer.current || now - lastTyping.current >= 2000) {
+      socket.emit('message:typing', { conversationId, isTyping: true });
+      lastTyping.current = now;
+    }
+    clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(stopTyping, 4000);
+  };
 
   const editDraft = (changes) => {
     updateDraft((previous = emptyDraft) => ({ ...previous, ...changes, clientMessageId: null, error: '' }));
@@ -43,6 +75,7 @@ const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
     e?.preventDefault();
     if ((!content.trim() && files.length === 0) || sending || sendingRef.current) return;
 
+    stopTyping();
     const clientMessageId = draft.clientMessageId ?? globalThis.crypto.randomUUID();
     const attempt = { ...draft, clientMessageId, error: '', sending: true };
     sendingRef.current = true;
@@ -130,7 +163,7 @@ const MessageInput = ({ draft = emptyDraft, updateDraft }) => {
           placeholder={isMobileLayout ? 'Nhập tin nhắn…' : 'Nhập tin nhắn... (Nhấn Enter để gửi)'}
           inputProps={{ 'aria-label': 'Nội dung tin nhắn' }}
           value={content}
-          onChange={(e) => editDraft({ content: e.target.value })}
+          onChange={handleChange}
           onKeyDown={handleKeyDown}
           disabled={sending}
           sx={{
