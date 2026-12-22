@@ -91,7 +91,7 @@ export default function CallWindow({ call, session }) {
   return (
     <Box component="dialog" ref={dialog} aria-label={labels[phase] || 'Đang gọi'}
       onCancel={event => event.preventDefault()} sx={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr) auto', gridTemplateColumns: '100%',
         position: 'fixed', zIndex: 1350, p: 0, border: 0, overflow: 'hidden', boxShadow: 12,
         inset: mini ? 'auto 12px 86px auto' : 0, m: mini ? 0 : 'auto',
         '&::backdrop': { bgcolor: 'rgba(0,0,0,.6)' },
@@ -102,27 +102,36 @@ export default function CallWindow({ call, session }) {
         maxHeight: mini ? '70dvh' : { xs: '100dvh', sm: '95dvh' },
         borderRadius: mini ? 4 : { xs: 0, sm: 5 },
       }}>
-      {remote && <Media stream={remote} sx={{
-        position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain',
-        visibility: video ? 'visible' : 'hidden',
-      }} />}
-      <Box sx={{ zIndex: 1, width: '100%', textAlign: 'center', p: mini ? 1 : 2,
-        background: 'linear-gradient(#0008,transparent)', textShadow: '0 1px 4px #000' }}>
-        <Typography noWrap sx={{ mx: 5, fontWeight: 600 }}>{name}</Typography>
-        <Typography variant="body2" role="status">{started ? <Duration started={started} /> : labels[phase]}</Typography>
-        {!incoming && <Box sx={{ position: 'absolute', right: 8, top: 6 }}>
+      <Box component="header" sx={{
+        position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        flexDirection: mini ? 'row' : 'column', gap: mini ? 1 : 0,
+        minHeight: 48, pl: mini ? 1.5 : 7, pr: 7, py: mini ? 0 : 1,
+        pt: mini ? 0 : 'max(8px, env(safe-area-inset-top))',
+      }}>
+        <Typography noWrap sx={{ maxWidth: '100%', fontWeight: 600 }}>{name}</Typography>
+        <Typography variant="body2" role="status" sx={{ flexShrink: 0, color: '#c8dded', fontVariantNumeric: 'tabular-nums' }}>
+          {started ? <Duration started={started} /> : labels[phase]}
+        </Typography>
+        {!incoming && <Box sx={{ position: 'absolute', right: 8 }}>
           <Control label={mini ? 'Phóng to' : 'Thu nhỏ'} icon={mini ? <OpenInFull /> : <CloseFullscreen />}
             onClick={() => setMini(!mini)} />
         </Box>}
       </Box>
-      {(!video || !remote) && <Avatar src={avatar} alt={name}
-        sx={{ width: mini ? 60 : 108, height: mini ? 60 : 108, fontSize: 36 }}>{name?.[0]}</Avatar>}
-      {video && local && !cameraOff && <Media local stream={local} sx={{
-        position: 'absolute', right: 12, top: mini ? 54 : 76, width: mini ? 52 : '22%', maxHeight: '33%',
-        borderRadius: 2, transform: 'scaleX(-1)', objectFit: 'cover', boxShadow: 3,
-      }} />}
-      <Box sx={{ zIndex: 1, display: 'flex', justifyContent: 'center', width: '100%',
-        gap: mini ? 1 : 2, py: mini ? 1 : 2, background: 'linear-gradient(transparent,#0009)' }}>
+      <Box sx={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center',
+        justifyContent: 'center', bgcolor: video && remote ? '#080e18' : 'transparent' }}>
+        {remote && <Media stream={remote} sx={{
+          position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain',
+          visibility: video ? 'visible' : 'hidden',
+        }} />}
+        {(!video || !remote) && <Avatar src={avatar} alt={name}
+          sx={{ width: mini ? 60 : 108, height: mini ? 60 : 108, fontSize: 36 }}>{name?.[0]}</Avatar>}
+        {video && local && !cameraOff && <Media local stream={local} sx={{
+          position: 'absolute', right: mini ? 6 : 12, top: mini ? 6 : 12, width: mini ? 52 : '22%', maxHeight: '33%',
+          borderRadius: 2, transform: 'scaleX(-1)', objectFit: 'cover', boxShadow: 3,
+        }} />}
+      </Box>
+      <Box component="footer" sx={{ display: 'flex', justifyContent: 'center',
+        gap: mini ? 1 : 2, py: mini ? 0.75 : 1.5, pb: mini ? 0.75 : 'max(12px, env(safe-area-inset-bottom))' }}>
         {incoming && <Control label="Nhận cuộc gọi" icon={video ? <Videocam /> : <Call />}
           color="#16834b" onClick={() => session.accept()} />}
         {local && <Control label={muted ? 'Bật micro' : 'Tắt micro'} icon={muted ? <MicOff /> : <Mic />}
