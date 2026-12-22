@@ -4,6 +4,9 @@ import { Box, Typography, Avatar, AvatarGroup, AppBar, Toolbar, IconButton, Tool
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import GroupIcon from '@mui/icons-material/Group';
 import SearchIcon from '@mui/icons-material/Search';
+import Call from '@mui/icons-material/Call';
+import Videocam from '@mui/icons-material/Videocam';
+import { useCall } from '../../context/CallContext';
 import SettingsIcon from '@mui/icons-material/Settings';
 import MessageList from './MessageList';
 import MessageInput from './MessageInput';
@@ -118,6 +121,7 @@ const ConversationWindow = ({ conversation, draft, updateDraft, onBack }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { onlineUsers } = useSocket();
+  const { available, start } = useCall();
   const [searchOpen, setSearchOpen] = useState(false);
   const [messageId, setMessageId] = useState(null);
   const { name, avatar, isOnline, statusText } = getConversationDisplay(
@@ -186,6 +190,20 @@ const ConversationWindow = ({ conversation, draft, updateDraft, onBack }) => {
             </Typography>
           </Box>
 
+          {!conversation.isGroup && <>
+            <Tooltip title="Gọi thoại">
+              <span><IconButton aria-label="Gọi thoại" disabled={!available} color="primary"
+                onClick={() => start({ _id: conversation._id, name, avatar }, 'audio')}>
+                <Call />
+              </IconButton></span>
+            </Tooltip>
+            <Tooltip title="Gọi video">
+              <span><IconButton aria-label="Gọi video" disabled={!available} color="primary"
+                onClick={() => start({ _id: conversation._id, name, avatar }, 'video')}>
+                <Videocam />
+              </IconButton></span>
+            </Tooltip>
+          </>}
           <Tooltip title="Tìm tin nhắn">
             <IconButton
               aria-label="Tìm tin nhắn"
