@@ -1,6 +1,9 @@
 import React from 'react';
 import { Box, Typography, Avatar, Paper } from '@mui/material';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
+import Call from '@mui/icons-material/Call';
+import Videocam from '@mui/icons-material/Videocam';
+import CallMissed from '@mui/icons-material/CallMissed';
 import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
 import { formatTime } from '../../utils/formatters';
 
@@ -59,7 +62,13 @@ const MessageItem = ({ message, isOwn, isGroup }) => {
           }}
         >
           {/* Nội dung văn bản */}
-          {message.content && (
+          {message.type === 'call' ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              {message.call?.status === 'missed' ? <CallMissed color={isOwn ? 'inherit' : 'error'} />
+                : message.call?.mode === 'video' ? <Videocam /> : <Call />}
+              <Typography variant="body2" fontWeight={600}>{message.content}</Typography>
+            </Box>
+          ) : message.content && (
             <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap', fontSize: '0.925rem' }}>
               {message.content}
             </Typography>

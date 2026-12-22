@@ -5,6 +5,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
 import { ChatProvider } from './context/ChatContext';
+import { CallProvider } from './context/CallContext';
 import AppRoutes from './routes/AppRoutes';
 
 // Cấu hình MUI Theme mặc định
@@ -69,7 +70,9 @@ function App() {
           <SocketProvider>
             {/* ChatProvider quản lý hội thoại và tin nhắn */}
             <ChatProvider>
-              <AppRoutes />
+              <CallProvider>
+                <AppRoutes />
+              </CallProvider>
             </ChatProvider>
           </SocketProvider>
         </AuthProvider>
